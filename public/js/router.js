@@ -512,6 +512,7 @@ var Router = (function () {
     /* La page quittée doit pouvoir libérer ses souscriptions MQTT et ses timers */
     if (typeof Unload_page === 'function') { try { Unload_page(); } catch (e) {} }
     window.Unload_page = undefined;
+    if (typeof Assistant_reset_context === 'function') Assistant_reset_context();
 
     currentPath = normalizePath(path);
     currentRoute = route;

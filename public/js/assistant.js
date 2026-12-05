@@ -1,0 +1,277 @@
+/* assistant.js — Assistant IA unique de la console.
+ * Le panneau est global (index.html). Chaque page déclare son contexte avec Assistant_set_context, le routeur
+ * remet le contexte général à chaque navigation. L'API (POST /assistant/chat) choisit les données transmises à l'IA
+ * et valide les actions proposées; la console les fait confirmer puis appelle la route REST habituelle.
+ */
+ var AssistantContext = null;
+ var AssistantStates = {};                                                /* Historique et conversation, par clé de contexte */
+ var AssistantAbort = null;
+ var AssistantHistoryMax = 20;
+
+/******************************************* Découpe le flux Server-Sent Events ***********************************************/
+ function IA_parse_sse ( buffer )
+  { var events = [];
+    var blocks = buffer.replace(/\r\n?/g, "\n").split("\n\n");
+    var rest = blocks.pop();
+    blocks.forEach ( function (block)
+     { var name = "message", data = [];
+       block.split("\n").forEach ( function (line)
+        { if (line.startsWith("event:")) name = line.slice(6).trim();
+          else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+        } );
+       if (data.length) events.push ( { event: name, data: data.join("\n") } );
+     } );
+    return { events: events, rest: rest };
+  }
+/******************************************************************************************************************************/
+/* IA_stream: Envoie une requête JSON à une route IA et relaie la réponse SSE (delta, done, error)                             */
+/* handlers: delta(content), done(data), error(message), end() appelé dans tous les cas                                        */
+/* Retour: AbortController permettant d'arrêter la requête                                                                    */
+/******************************************************************************************************************************/
+ function IA_stream ( url_path, json_request, handlers )
+  { var controller = new AbortController();
+    var idle_timer = null, timed_out = false, finished = false;
+    function rearm ()                                       /* L'API envoie un ping toutes les 10s: 60s de silence = coupure */
+     { clearTimeout ( idle_timer );
+       idle_timer = setTimeout ( function () { timed_out = true; controller.abort(); }, 60000 );
+     }
+    function fail ( error )
+     { finished = true;
+       handlers.error ( error );
+     }
+    function handle ( event )
+     { var data;
+       try { data = JSON.parse(event.data); } catch (e) { return; }
+       if (event.event == "delta" && data.content) handlers.delta ( data.content );
+       else if (event.event == "done") { finished = true; handlers.done ( data ); }
+       else if (event.event == "error") fail ( data.api_error || ("HTTP " + data.api_status) );
+     }
+
+    rearm ();
+    fetch ( $ABLS_API + url_path,
+     { method: "POST",
+       headers: { "Content-Type": "application/json",
+                  "Authorization": "Bearer " + Token,
+                  "X-ABLS-DOMAIN": localStorage.getItem("domain_uuid") },
+       body: JSON.stringify(json_request),
+       signal: controller.signal,
+     } )
+    .then ( function (response)
+     { rearm ();
+       if (!(response.headers.get("Content-Type") || "").startsWith("text/event-stream"))
+        { return response.text().then ( function (body)
+           { var error;
+             try { error = JSON.parse(body).api_error; } catch (e) { error = undefined; }
+             fail ( error || ("HTTP " + response.status + " " + response.statusText) );
+           } );
+        }
+       var reader = response.body.getReader();
+       var decoder = new TextDecoder();
+       var buffer = "";
+       function pump ()
+        { return reader.read().then ( function (chunk)
+           { rearm ();
+             buffer += decoder.decode ( chunk.value || new Uint8Array(), { stream: !chunk.done } );
+             var parsed = IA_parse_sse ( chunk.done ? buffer + "\n\n" : buffer );
+             buffer = parsed.rest;
+             parsed.events.forEach ( handle );
+             if (chunk.done || finished) { reader.cancel().catch(function(){}); return; }
+             return pump ();
+           } );
+        }
+       return pump ();
+     } )
+    .then ( function ()
+     { if (!finished) fail ( "réponse interrompue" ); } )
+    .catch ( function (error)
+     { if (finished) return;
+       if (error.name == "AbortError") fail ( timed_out ? "pas de réponse depuis 60s" : "requête arrêtée" );
+       else fail ( "connexion impossible à l'API" );
+     } )
+    .finally ( function ()
+     { clearTimeout ( idle_timer );
+       handlers.end ();
+     } );
+    return controller;
+  }
+
+/********************************************* Contexte de la page courante ***************************************************/
+/* context: { type, key, title, notice, placeholder, quick: [{label, message} | {label, placeholder}],                         */
+/*            data() → champs du contexte envoyés à l'API, lus à chaque envoi,                                               */
+/*            on_source(sourcecode, message, request_context), check_action(action) → raison d'un refus ou null,            */
+/*            after_action(action) }                                                                                         */
+ function Assistant_set_context ( context )
+  { context = Object.assign ( { type: "general", title: "Assistant", quick: [],
+                                notice: "Votre demande est envoyée au fournisseur IA configuré pour ce domaine.",
+                                placeholder: "Posez une question" }, context || {} );
+    context.key = context.key || context.type;
+    if (AssistantContext && AssistantContext.key == context.key) { AssistantContext = context; Assistant_render (); return; }
+    if (AssistantAbort) AssistantAbort.abort();                         /* Une réponse en cours appartient à l'ancienne page */
+    AssistantContext = context;
+    Assistant_render ();
+  }
+
+ function Assistant_reset_context ()
+  { Assistant_set_context ( null ); }
+
+ function Assistant_state ()
+  { var key = AssistantContext.key;
+    if (!AssistantStates[key])
+     { var conversation = document.createElement("div");
+       conversation.className = "d-flex flex-column";
+       AssistantStates[key] = { history: [], conversation: conversation };
+     }
+    return AssistantStates[key];
+  }
+
+ function Assistant_render ()
+  { var panel = document.getElementById("idAssistantConversation");
+    if (!panel || !AssistantContext) return;
+    $("#idAssistantTitle").text(AssistantContext.title);
+    $("#idAssistantNotice").text(AssistantContext.notice);
+    $("#idAssistantPrompt").attr("placeholder", AssistantContext.placeholder);
+    var quick = document.getElementById("idAssistantQuick");
+    quick.replaceChildren();
+    AssistantContext.quick.forEach ( function (item)
+     { var button = document.createElement("button");
+       button.type = "button";
+       button.className = "btn btn-sm btn-outline-secondary";
+       button.textContent = item.label;
+       button.addEventListener("click", function ()
+        { if (item.message) { Assistant_send ( item.message ); return; }
+          $("#idAssistantPrompt").attr("placeholder", item.placeholder || AssistantContext.placeholder).trigger("focus");
+        } );
+       quick.appendChild(button);
+     } );
+    quick.classList.toggle("d-none", !AssistantContext.quick.length);
+    panel.replaceChildren ( Assistant_state().conversation );
+  }
+
+ function Assistant_append ( role, text )
+  { var message = document.createElement("div");
+    message.className = "mb-2 p-2 rounded " + (role == "user" ? "bg-primary-subtle ms-4" :
+                                               role == "error" ? "bg-danger-subtle text-danger-emphasis me-4" : "bg-body-secondary text-body border me-4");
+    message.style.whiteSpace = "pre-wrap";
+    message.textContent = text;
+    Assistant_state().conversation.appendChild(message);
+    message.scrollIntoView({ block: "nearest" });
+    return message;
+  }
+
+ function Assistant_set_busy ( busy )
+  { if (busy) $("#idAssistantSend").removeClass("btn-primary").addClass("btn-outline-danger").html('<i class="fas fa-stop"></i> Arrêter');
+         else $("#idAssistantSend").removeClass("btn-outline-danger").addClass("btn-primary").html('<i class="fas fa-paper-plane"></i> Envoyer');
+  }
+
+ function Assistant_click_send ()
+  { if (AssistantAbort) { AssistantAbort.abort(); return; }
+    Assistant_send ();
+  }
+/********************************************* Texte en cours de réception, blocs de code masqués ****************************/
+/* Le source proposé arrive dans le flux: il est présenté dans l'éditeur à la fin, pas déroulé dans la conversation.          */
+ function Assistant_hide_code ( text )
+  { var lines = text.split("\n"), shown = [], inside = false, count = 0;
+    lines.forEach ( function (line)
+     { if (/^\s*```/.test(line))
+        { if (!inside) { inside = true; count = 0; return; }
+          if (/^\s*```\s*$/.test(line)) { inside = false; shown.push("[bloc de code : " + count + " ligne(s)]"); return; }
+        }
+       if (inside) count++; else shown.push(line);
+     } );
+    if (inside) shown.push("[code en cours de rédaction : " + count + " ligne(s)…]");
+    return shown.join("\n");
+  }
+/********************************************* Envoi d'un message dans le contexte courant ************************************/
+ function Assistant_send ( quick_message )
+  { if (!AssistantContext || AssistantAbort) return;
+    var prompt = quick_message || $("#idAssistantPrompt").val().trim();
+    if (!prompt) return;
+    var context = AssistantContext;
+    var state = Assistant_state();
+    var request_context = Object.assign ( {}, context.data ? context.data() : {}, { type: context.type } );
+    if (!quick_message) $("#idAssistantPrompt").val("");
+    $("#idAssistantPrompt").attr("placeholder", context.placeholder);
+    Assistant_append ( "user", prompt );
+    var message = Assistant_append ( "assistant", "…" );
+    var text = "";
+    var json_request = { context: request_context, message: prompt, history: state.history.slice(-AssistantHistoryMax) };
+    Assistant_set_busy ( true );
+    AssistantAbort = IA_stream ( "/assistant/chat", json_request,
+     { delta: function (content)
+        { text += content;
+          message.textContent = context.on_source ? Assistant_hide_code ( text ) : text;
+          message.scrollIntoView({ block: "nearest" });
+        },
+       done: function (data)
+        { var reply = data.reply || (data.sourcecode ? "Source complet proposé." : "Aucune réponse textuelle.");
+          message.textContent = reply;
+          if (data.sourcecode && context.on_source) context.on_source ( data.sourcecode, message, request_context );
+          if (data.action) Assistant_add_action ( context, message, data.action );
+          else if (data.action_error) Assistant_add_note ( message, "warning", "Action refusée : " + data.action_error );
+          state.history.push ( { role: "user", content: prompt }, { role: "assistant", content: reply } );
+          state.history = state.history.slice(-AssistantHistoryMax);
+        },
+       error: function (error)
+        { if (!text) message.remove();
+          var failed = document.createElement("div");
+          failed.className = "mb-2 p-2 rounded bg-danger-subtle text-danger-emphasis me-4";
+          failed.textContent = "Erreur IA : " + error;
+          state.conversation.appendChild(failed);
+        },
+       end: function ()
+        { AssistantAbort = null;
+          Assistant_set_busy ( false );
+        },
+     } );
+  }
+
+ function Assistant_add_note ( message, level, text )
+  { var note = document.createElement("div");
+    note.className = "small mt-2 alert alert-" + level + " py-1 px-2 mb-0";
+    note.textContent = text;
+    message.append(note);
+    return note;
+  }
+/********************************************* Action proposée: carte à confirmer *********************************************/
+ function Assistant_add_action ( context, message, action )
+  { if (action.action != "dls_rename") return;
+    var card = document.createElement("div");
+    card.className = "border border-primary rounded p-2 mt-2 bg-body";
+    var title = document.createElement("div");
+    title.className = "fw-semibold";
+    title.textContent = "Renommer " + action.old_tech_id + (action.shortname ? " (" + action.shortname + ")" : "") +
+                        " → " + action.new_tech_id;
+    var warning = document.createElement("div");
+    warning.className = "small text-body-secondary mt-1";
+    warning.textContent = "Les références " + action.old_tech_id + ": sont réécrites dans tous les modules D.L.S, " +
+                          "puis les modules concernés sont placés en file de recompilation.";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm btn-outline-danger mt-2";
+    button.innerHTML = '<i class="fas fa-pen"></i> Renommer…';
+    button.addEventListener("click", function ()
+     { var refused = context.check_action ? context.check_action ( action ) : null;
+       if (refused) { Show_Error ( refused ); return; }
+       Show_modal_del ( "Renommer le module ?", "Etes-vous sur de vouloir renommer ce module D.L.S ?",
+                        action.old_tech_id + " → " + action.new_tech_id,
+                        function () { Assistant_run_action ( context, action, button ); } );
+     });
+    card.append(title, warning, button);
+    message.append(card);
+  }
+
+ function Assistant_run_action ( context, action, button )
+  { var json_request = { old_tech_id: action.old_tech_id, new_tech_id: action.new_tech_id };
+    button.disabled = true;
+    Send_to_API ( "POST", "/dls/rename", json_request, function ()
+     { button.innerHTML = '<i class="fas fa-check"></i> Renommé';
+       Show_toast_ok ( "D.L.S " + action.old_tech_id + " renommé en " + action.new_tech_id );
+       if (context.after_action) context.after_action ( action );
+     }, function () { button.disabled = false; } );
+  }
+
+ $(function ()
+  { $("#idAssistantPrompt").on("keydown", function(event)
+     { if (event.key == "Enter" && (event.ctrlKey || event.metaKey)) Assistant_send(); });
+    if (!AssistantContext) Assistant_reset_context ();
+  });

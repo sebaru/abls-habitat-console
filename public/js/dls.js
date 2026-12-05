@@ -114,7 +114,15 @@
   }
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
-  { $('#idTableDLS').DataTable(
+  { Assistant_set_context (
+     { type: "dls_list",
+       title: "Assistant — modules D.L.S",
+       notice: "Votre demande et la liste des modules D.L.S sont envoyées au fournisseur IA configuré pour ce domaine. " +
+               "Action disponible, après confirmation : renommer le tech_id d'un module.",
+       placeholder: "Ex : renomme le module CHAMBRE en CHAMBRE_PARENTS",
+       after_action: function () { if (document.getElementById("idTableDLS")) DLS_Refresh(); },
+     } );
+    $('#idTableDLS').DataTable(
        { pageLength : 50,
          fixedHeader: true,
          rowId: "dls_id",

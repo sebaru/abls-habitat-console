@@ -1,0 +1,126 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../public/js/assistant.js'), 'utf8');
+
+function element ()
+ { return { children: [], listeners: {}, style: {}, classList: { toggle () {} }, className: '', textContent: '', disabled: false,
+            append (...items) { this.children.push(...items); }, appendChild (item) { this.children.push(item); },
+            replaceChildren (...items) { this.children = items; },
+            addEventListener (name, handler) { this.listeners[name] = handler; },
+            remove () { this.removed = true; }, scrollIntoView () {} };
+ }
+
+function makeContext (body, contentType = 'text/event-stream')
+ { const panel = element();
+   let prompt = '';
+   const jq = { val (value) { if (value === undefined) return prompt; prompt = value; return jq; },
+                text () { return jq; }, attr () { return jq; }, trigger () { return jq; }, on () { return jq; },
+                removeClass () { return jq; }, addClass () { return jq; }, html () { return jq; } };
+   const context = {
+     $: () => jq, $ABLS_API: 'https://api.test', Token: 'jwt', AbortController, TextDecoder, Uint8Array,
+     setTimeout, clearTimeout, JSON, Object,
+     localStorage: { getItem: () => 'domain' },
+     document: { createElement: element, getElementById: id => id == 'idAssistantConversation' ? panel : element() },
+     fetch: async (url, options) =>
+      { context.requests.push({ url, body: JSON.parse(options.body) });
+        const stream = new ReadableStream({ start (controller)
+         { controller.enqueue(new TextEncoder().encode(body)); controller.close(); } });
+        return { status: 200, statusText: 'OK', headers: { get: () => contentType }, body: stream, text: async () => body };
+      },
+   };
+   vm.runInNewContext(source, context);
+   context.requests = [];
+   context.calls = [];
+   context.Show_modal_del = (titre, message, details, confirm) => { context.modal = details; confirm(); };
+   context.Show_Error = text => { context.error = text; };
+   context.Send_to_API = (method, url, request, ok) => { context.calls.push({ method, url, request }); ok({}); };
+   context.Show_toast_ok = text => { context.toast = text; };
+   context.Assistant_reset_context();
+   const send = async message => { context.Assistant_send(message); await new Promise(resolve => setTimeout(resolve, 20)); };
+   const messages = () => panel.children[0].children;
+   return { context, send, messages };
+ }
+
+const done = data => ': ping\n\nevent: delta\ndata: {"content":"Je "}\n\nevent: done\ndata: ' + JSON.stringify(data) + '\n\n';
+const plain = value => JSON.parse(JSON.stringify(value));
+const action = { action: 'dls_rename', old_tech_id: 'TEST_DLS', new_tech_id: 'TEST_NEW', shortname: 'Test', name: 'Module' };
+
+test('parses SSE events split across chunks and ignores ping comments', () =>
+ { const { context } = makeContext('');
+   const parsed = context.IA_parse_sse(': ping\n\nevent: delta\ndata: {"content":"a"}\r\n\r\nevent: done\ndata: {"rep');
+   assert.deepEqual(plain(parsed.events), [{ event: 'delta', data: '{"content":"a"}' }]);
+   assert.equal(parsed.rest, 'event: done\ndata: {"rep');
+ });
+
+test('sends the page context read at send time and keeps one history per context', async () =>
+ { const { context, send, messages } = makeContext(done({ reply: 'Réponse.', sourcecode: null, action: null }));
+   let draft = 'v1';
+   context.Assistant_set_context({ type: 'dls_editor', key: 'dls_editor:A', data: () => ({ tech_id: 'A', sourcecode: draft }) });
+   draft = 'v2';
+   await send('Explique');
+   assert.equal(context.requests[0].url, 'https://api.test/assistant/chat');
+   assert.deepEqual(context.requests[0].body, { context: { tech_id: 'A', sourcecode: 'v2', type: 'dls_editor' }, message: 'Explique', history: [] });
+   assert.equal(messages()[1].textContent, 'Réponse.');
+
+   context.Assistant_reset_context();
+   await send('Bonjour');
+   assert.deepEqual(context.requests[1].body, { context: { type: 'general' }, message: 'Bonjour', history: [] });
+   assert.equal(messages().length, 2);
+
+   context.Assistant_set_context({ type: 'dls_editor', key: 'dls_editor:A', data: () => ({ tech_id: 'A', sourcecode: draft }) });
+   await send('Et ensuite ?');
+   assert.deepEqual(context.requests[2].body.history.map(item => item.content), ['Explique', 'Réponse.']);
+   assert.equal(messages().length, 4);
+ });
+
+test('passes a proposed source to the page', async () =>
+ { const { context, send } = makeContext(done({ reply: 'Voici.', sourcecode: '/* new */', action: null }));
+   const received = [];
+   context.Assistant_set_context({ type: 'dls_editor', data: () => ({ sourcecode: '/* old */' }),
+                                   on_source: (sourcecode, message, sent) => received.push([sourcecode, sent.sourcecode]) });
+   await send('Corrige');
+   assert.deepEqual(received, [['/* new */', '/* old */']]);
+ });
+
+test('renames only after the page check and the user confirmation', async () =>
+ { const { context, send, messages } = makeContext(done({ reply: 'Je propose.', sourcecode: null, action }));
+   let refusal = 'Enregistrez d’abord';
+   const renamed = [];
+   context.Assistant_set_context({ type: 'dls_list', check_action: () => refusal, after_action: item => renamed.push(item.new_tech_id) });
+   await send('renomme TEST_DLS en TEST_NEW');
+   const card = messages()[1].children[0];
+   assert.equal(card.children[0].textContent, 'Renommer TEST_DLS (Test) → TEST_NEW');
+   const button = card.children[2];
+   button.listeners.click();
+   assert.equal(context.error, 'Enregistrez d’abord');
+   assert.equal(context.calls.length, 0);
+   refusal = null;
+   button.listeners.click();
+   assert.equal(context.modal, 'TEST_DLS → TEST_NEW');
+   assert.deepEqual(plain(context.calls), [{ method: 'POST', url: '/dls/rename', request: { old_tech_id: 'TEST_DLS', new_tech_id: 'TEST_NEW' } }]);
+   assert.equal(button.disabled, true);
+   assert.deepEqual(renamed, ['TEST_NEW']);
+ });
+
+test('shows a refused action, SSE errors and JSON errors', async () =>
+ { let run = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: null, action_error: 'Module inconnu' }));
+   await run.send('renomme');
+   assert.equal(run.messages()[1].children[0].textContent, 'Action refusée : Module inconnu');
+   run = makeContext('event: error\ndata: {"api_status":502,"api_error":"IA provider timed out"}\n\n');
+   await run.send('Q');
+   assert.equal(run.messages().at(-1).textContent, 'Erreur IA : IA provider timed out');
+   run = makeContext('{"api_error":"IA assistant is busy"}', 'application/json');
+   await run.send('Q');
+   assert.equal(run.messages().at(-1).textContent, 'Erreur IA : IA assistant is busy');
+   assert.equal(run.context.AssistantAbort, null);
+ });
+
+test('hides code blocks while a source proposal is streaming', () =>
+ { const { context } = makeContext('');
+   assert.equal(context.Assistant_hide_code('Voici :\n  ```DLS\nA;\nB;\n```\nFin.'), 'Voici :\n[bloc de code : 2 ligne(s)]\nFin.');
+   assert.equal(context.Assistant_hide_code('Voici :\n```dls-source\nA;'), 'Voici :\n[code en cours de rédaction : 1 ligne(s)…]');
+ });
