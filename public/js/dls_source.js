@@ -152,8 +152,8 @@
        type: "dls_editor",
        key: "dls_editor:" + tech_id,
        title: "Assistant — D.L.S " + tech_id,
-       notice: "Le source de l’éditeur, les erreurs de compilation et votre demande sont envoyés au fournisseur IA configuré " +
-               "pour ce domaine. Les propositions de code s’ouvrent dans l’éditeur, à garder ou rejeter.",
+       notice: "Le source de l’éditeur, les erreurs de compilation et votre demande sont envoyés %FOURNISSEUR%. " +
+               "Les propositions de code s’ouvrent dans l’éditeur, à garder ou rejeter.",
        placeholder: "Posez une question ou décrivez la modification souhaitée",
        quick: [ { label: "Expliquer", message: "Explique le fonctionnement de ce module et ses principaux mnémoniques." },
                 { label: "Corriger les erreurs", message: "Corrige les erreurs de compilation récentes en conservant le comportement voulu." },

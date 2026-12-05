@@ -7,6 +7,7 @@
  var AssistantStates = {};                                                /* Historique et conversation, par clé de contexte */
  var AssistantAbort = null;
  var AssistantHistoryMax = 20;
+ var AssistantProvider = null;                      /* { domain, text } : fournisseur/modèle IA effectifs du domaine courant */
 
 /******************************************* Découpe le flux Server-Sent Events ***********************************************/
  function IA_parse_sse ( buffer )
@@ -102,7 +103,7 @@
 /*            after_action(action) }                                                                                         */
  function Assistant_set_context ( context )
   { context = Object.assign ( { type: "general", title: "Assistant", quick: [],
-                                notice: "Votre demande est envoyée au fournisseur IA configuré pour ce domaine.",
+                                notice: "Votre demande est envoyée %FOURNISSEUR%.",
                                 placeholder: "Posez une question" }, context || {} );
     context.key = context.key || context.type;
     if (AssistantContext && AssistantContext.key == context.key) { AssistantContext = context; Assistant_render (); return; }
@@ -113,6 +114,33 @@
 
  function Assistant_reset_context ()
   { Assistant_set_context ( null ); }
+
+/********************************************* Fournisseur IA effectif du domaine *********************************************/
+ function Assistant_provider_text ()
+  { var domain = localStorage.getItem("domain_uuid");
+    return (AssistantProvider && AssistantProvider.domain == domain) ? AssistantProvider.text : null;
+  }
+
+ function Assistant_load_provider ()
+  { var domain = localStorage.getItem("domain_uuid");
+    if (!domain || typeof Token == "undefined" || !Token) return;
+    if (AssistantProvider && AssistantProvider.domain == domain) return;
+    AssistantProvider = { domain: domain, text: null };               /* Un seul appel par domaine, repli générique si échec */
+    Send_to_API ( "GET", "/assistant/status", null, function (Response)
+     { var label = (Response.ia_provider == "ollama") ? "Ollama" : "Mistral";
+       AssistantProvider = { domain: domain,
+                             text: Response.ia_configured ? "à " + label + " (modèle " + Response.ia_model + ")"
+                                                          : "à " + label + ", qui n'est pas encore configuré pour ce domaine" };
+       Assistant_render ();
+     }, function () { if (AssistantProvider && AssistantProvider.domain == domain && !AssistantProvider.text)
+                       AssistantProvider = null;                                   /* Nouvel essai à la prochaine ouverture */
+                    } );
+  }
+
+ function Assistant_notice_text ()
+  { var provider = Assistant_provider_text() || "au fournisseur IA configuré pour ce domaine";
+    return AssistantContext.notice.replace ( "%FOURNISSEUR%", provider );
+  }
 
  function Assistant_state ()
   { var key = AssistantContext.key;
@@ -128,7 +156,7 @@
   { var panel = document.getElementById("idAssistantConversation");
     if (!panel || !AssistantContext) return;
     $("#idAssistantTitle").text(AssistantContext.title);
-    $("#idAssistantNotice").text(AssistantContext.notice);
+    $("#idAssistantNotice").text(Assistant_notice_text());
     $("#idAssistantPrompt").attr("placeholder", AssistantContext.placeholder);
     var quick = document.getElementById("idAssistantQuick");
     quick.replaceChildren();
@@ -273,5 +301,6 @@
  $(function ()
   { $("#idAssistantPrompt").on("keydown", function(event)
      { if (event.key == "Enter" && (event.ctrlKey || event.metaKey)) Assistant_send(); });
+    $("#idAssistantPanel").on("show.bs.offcanvas", Assistant_load_provider);
     if (!AssistantContext) Assistant_reset_context ();
   });

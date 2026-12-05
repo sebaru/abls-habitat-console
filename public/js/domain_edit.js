@@ -67,6 +67,7 @@
 
     Send_to_API ( "POST", "/domain/set", json_request, function(Response)
      { Load_page();
+       if (typeof AssistantProvider != "undefined") AssistantProvider = null;      /* Recharge le fournisseur IA affiché */
        Show_toast_ok ( "Modifications sauvegardées." );
      }, null );
 
