@@ -118,7 +118,8 @@
      { type: "dls_list",
        title: "Assistant — modules D.L.S",
        notice: "Votre demande et la liste des modules D.L.S sont envoyées %FOURNISSEUR%. " +
-               "Action disponible, après confirmation : renommer le tech_id d'un module.",
+               "Actions disponibles, après confirmation : renommer, activer, désactiver, redémarrer un module, " +
+               "changer son nom, sa description ou son synoptique.",
        placeholder: "Ex : renomme le module CHAMBRE en CHAMBRE_PARENTS",
        after_action: function () { if (document.getElementById("idTableDLS")) DLS_Refresh(); },
      } );

@@ -153,7 +153,8 @@
        key: "dls_editor:" + tech_id,
        title: "Assistant — D.L.S " + tech_id,
        notice: "Le source de l’éditeur, les erreurs de compilation et votre demande sont envoyés %FOURNISSEUR%. " +
-               "Les propositions de code s’ouvrent dans l’éditeur, à garder ou rejeter.",
+               "Les propositions de code s’ouvrent dans l’éditeur, à garder ou rejeter. Actions sur ce module, après " +
+               "confirmation : renommer, activer, désactiver, redémarrer, changer son nom, sa description ou son synoptique.",
        placeholder: "Posez une question ou décrivez la modification souhaitée",
        quick: [ { label: "Expliquer", message: "Explique le fonctionnement de ce module et ses principaux mnémoniques." },
                 { label: "Corriger les erreurs", message: "Corrige les erreurs de compilation récentes en conservant le comportement voulu." },
@@ -163,12 +164,16 @@
                    errorlog: DlsIAErrorlog };
         },
        on_source: Dls_IA_add_proposal,
-       check_action: function ()
-        { if (DlsReview || !SourceCode || SourceCode.getDoc().getValue() != DlsSavedSource)
-           return "Enregistrez (Compiler) ou annulez vos modifications avant de renommer le module.";
+       check_action: function (action)
+        { if ((action.action == "dls_rename" || action.action == "dls_set") &&
+              (DlsReview || !SourceCode || SourceCode.getDoc().getValue() != DlsSavedSource))
+           return "Enregistrez (Compiler) ou annulez vos modifications avant de modifier le module.";
           return null;
         },
-       after_action: function (action) { Redirect ( "/dls/" + action.new_tech_id ); },
+       after_action: function (action)
+        {      if (action.action == "dls_rename") Redirect ( "/dls/" + action.new_tech_id );
+          else if (action.action == "dls_set") Redirect ( "/dls/" + action.tech_id );
+        },
      };
   }
 /********************************************* Appelé au chargement de la page ************************************************/

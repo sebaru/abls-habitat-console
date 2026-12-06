@@ -260,40 +260,100 @@
     message.append(note);
     return note;
   }
-/********************************************* Action proposée: carte à confirmer *********************************************/
+/********************************************* Actions proposées par l'assistant ***********************************************/
+/* Chaque action validée par l'API est décrite ici: carte à confirmer puis appel de la route REST habituelle.                 */
+ function Assistant_dls_label ( tech_id, shortname )
+  { return tech_id + (shortname ? " (" + shortname + ")" : ""); }
+
+ var AssistantActions =
+  { dls_rename:
+     { title: function (a) { return "Renommer " + Assistant_dls_label ( a.old_tech_id, a.shortname ) + " → " + a.new_tech_id; },
+       details: function (a) { return "Les références " + a.old_tech_id + ": sont réécrites dans tous les modules D.L.S, " +
+                                      "puis les modules concernés sont placés en file de recompilation."; },
+       button: '<i class="fas fa-pen"></i> Renommer…', done_label: "Renommé", danger: true,
+       confirm: function (a) { return [ "Renommer le module ?", "Etes-vous sur de vouloir renommer ce module D.L.S ?",
+                                        a.old_tech_id + " → " + a.new_tech_id ]; },
+       path: "/dls/rename",
+       payload: function (a) { return { old_tech_id: a.old_tech_id, new_tech_id: a.new_tech_id }; },
+       toast: function (a) { return "D.L.S " + a.old_tech_id + " renommé en " + a.new_tech_id; },
+     },
+    dls_enable:
+     { title: function (a) { return (a.enable ? "Activer " : "Désactiver ") + Assistant_dls_label ( a.tech_id, a.shortname ); },
+       details: function (a) { return a.enable ? "Le module sera exécuté par le moteur D.L.S."
+                                               : "Le module ne sera plus exécuté par le moteur D.L.S."; },
+       button: function (a) { return a.enable ? '<i class="fas fa-play"></i> Activer' : '<i class="fas fa-stop"></i> Désactiver…'; },
+       done_label: function (a) { return a.enable ? "Activé" : "Désactivé"; },
+       danger: function (a) { return !a.enable; },
+       confirm: function (a) { return a.enable ? null : [ "Désactiver le module ?",
+                                                          "Etes-vous sur de vouloir désactiver ce module D.L.S ?", a.tech_id ]; },
+       path: "/dls/enable",
+       payload: function (a) { return { tech_id: a.tech_id, enable: a.enable }; },
+       toast: function (a) { return "D.L.S " + a.tech_id + (a.enable ? " activé" : " désactivé"); },
+     },
+    dls_restart:
+     { title: function (a) { return "Redémarrer " + Assistant_dls_label ( a.tech_id, a.shortname ); },
+       details: function () { return "Les bits internes du module sont remis à zéro."; },
+       button: '<i class="fas fa-redo"></i> Redémarrer…', done_label: "Redémarré", danger: true,
+       confirm: function (a) { return [ "Redémarrer le module ?", "Etes-vous sur de vouloir redémarrer ce module D.L.S ?", a.tech_id ]; },
+       path: "/dls/restart",
+       payload: function (a) { return { tech_id: a.tech_id }; },
+       toast: function (a) { return "D.L.S " + a.tech_id + " redémarré"; },
+     },
+    dls_set:
+     { title: function (a) { return "Modifier " + Assistant_dls_label ( a.tech_id, a.old_shortname ); },
+       details: function (a)
+        { var changes = [];
+          if (a.shortname != a.old_shortname) changes.push ( "Nom court : " + a.old_shortname + " → " + a.shortname );
+          if (a.name != a.old_name) changes.push ( "Description : " + a.old_name + " → " + a.name );
+          if (a.page != a.old_page) changes.push ( "Synoptique : " + a.old_page + " → " + a.page );
+          changes.push ( "Le module est ensuite recompilé." );
+          return changes.join("\n");
+        },
+       button: '<i class="fas fa-edit"></i> Appliquer', done_label: "Modifié", danger: false,
+       confirm: function () { return null; },
+       path: "/dls/set",
+       payload: function (a) { return { dls_id: a.dls_id, tech_id: a.tech_id, syn_id: a.syn_id, package: a.package,
+                                        name: a.name, shortname: a.shortname }; },
+       toast: function (a) { return "D.L.S " + a.tech_id + " modifié"; },
+     },
+  };
+
+ function Assistant_action_value ( value, action )
+  { return typeof value == "function" ? value ( action ) : value; }
+
  function Assistant_add_action ( context, message, action )
-  { if (action.action != "dls_rename") return;
+  { var def = AssistantActions[action.action];
+    if (!def) return;
     var card = document.createElement("div");
     card.className = "border border-primary rounded p-2 mt-2 bg-body";
     var title = document.createElement("div");
     title.className = "fw-semibold";
-    title.textContent = "Renommer " + action.old_tech_id + (action.shortname ? " (" + action.shortname + ")" : "") +
-                        " → " + action.new_tech_id;
-    var warning = document.createElement("div");
-    warning.className = "small text-body-secondary mt-1";
-    warning.textContent = "Les références " + action.old_tech_id + ": sont réécrites dans tous les modules D.L.S, " +
-                          "puis les modules concernés sont placés en file de recompilation.";
+    title.textContent = def.title ( action );
+    var details = document.createElement("div");
+    details.className = "small text-body-secondary mt-1";
+    details.style.whiteSpace = "pre-line";
+    details.textContent = def.details ( action );
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn-sm btn-outline-danger mt-2";
-    button.innerHTML = '<i class="fas fa-pen"></i> Renommer…';
+    button.className = "btn btn-sm mt-2 " + (Assistant_action_value ( def.danger, action ) ? "btn-outline-danger" : "btn-outline-primary");
+    button.innerHTML = Assistant_action_value ( def.button, action );
     button.addEventListener("click", function ()
      { var refused = context.check_action ? context.check_action ( action ) : null;
        if (refused) { Show_Error ( refused ); return; }
-       Show_modal_del ( "Renommer le module ?", "Etes-vous sur de vouloir renommer ce module D.L.S ?",
-                        action.old_tech_id + " → " + action.new_tech_id,
-                        function () { Assistant_run_action ( context, action, button ); } );
+       var confirm = def.confirm ( action );
+       if (!confirm) { Assistant_run_action ( context, action, button ); return; }
+       Show_modal_del ( confirm[0], confirm[1], confirm[2], function () { Assistant_run_action ( context, action, button ); } );
      });
-    card.append(title, warning, button);
+    card.append(title, details, button);
     message.append(card);
   }
 
  function Assistant_run_action ( context, action, button )
-  { var json_request = { old_tech_id: action.old_tech_id, new_tech_id: action.new_tech_id };
+  { var def = AssistantActions[action.action];
     button.disabled = true;
-    Send_to_API ( "POST", "/dls/rename", json_request, function ()
-     { button.innerHTML = '<i class="fas fa-check"></i> Renommé';
-       Show_toast_ok ( "D.L.S " + action.old_tech_id + " renommé en " + action.new_tech_id );
+    Send_to_API ( "POST", def.path, def.payload ( action ), function ()
+     { button.innerHTML = '<i class="fas fa-check"></i> ' + Assistant_action_value ( def.done_label, action );
+       Show_toast_ok ( def.toast ( action ) );
        if (context.after_action) context.after_action ( action );
      }, function () { button.disabled = false; } );
   }

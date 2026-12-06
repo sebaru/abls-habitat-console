@@ -106,6 +106,41 @@ test('renames only after the page check and the user confirmation', async () =>
    assert.deepEqual(renamed, ['TEST_NEW']);
  });
 
+test('runs enable, restart and set actions through their REST routes', async () =>
+ { const cases =
+    [ [ { action: 'dls_enable', tech_id: 'A', shortname: 'Mod', enable: true }, 'Activer A (Mod)', undefined,
+        { method: 'POST', url: '/dls/enable', request: { tech_id: 'A', enable: true } } ],
+      [ { action: 'dls_enable', tech_id: 'A', shortname: 'Mod', enable: false }, 'Désactiver A (Mod)', 'A',
+        { method: 'POST', url: '/dls/enable', request: { tech_id: 'A', enable: false } } ],
+      [ { action: 'dls_restart', tech_id: 'A', shortname: 'Mod' }, 'Redémarrer A (Mod)', 'A',
+        { method: 'POST', url: '/dls/restart', request: { tech_id: 'A' } } ],
+      [ { action: 'dls_set', dls_id: 7, tech_id: 'A', syn_id: 3, package: 'custom', page: 'P2', old_page: 'P1',
+          shortname: 'Mod', old_shortname: 'Mod', name: 'Nouveau', old_name: 'Ancien' }, 'Modifier A (Mod)', undefined,
+        { method: 'POST', url: '/dls/set', request: { dls_id: 7, tech_id: 'A', syn_id: 3, package: 'custom', name: 'Nouveau', shortname: 'Mod' } } ],
+    ];
+   for (const [proposed, title, modal, call] of cases)
+    { const { context, send, messages } = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: proposed }));
+      const after = [];
+      context.Assistant_set_context({ type: 'dls_list', after_action: item => after.push(item.action) });
+      await send('action');
+      const card = messages()[1].children[0];
+      assert.equal(card.children[0].textContent, title);
+      card.children[2].listeners.click();
+      assert.equal(context.modal, modal);
+      assert.deepEqual(plain(context.calls), [call]);
+      assert.deepEqual(after, [proposed.action]);
+      if (proposed.action == 'dls_set')
+       assert.equal(card.children[1].textContent, 'Description : Ancien → Nouveau\nSynoptique : P1 → P2\nLe module est ensuite recompilé.');
+    }
+ });
+
+test('ignores unknown actions', async () =>
+ { const { context, send, messages } = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: { action: 'dls_delete', tech_id: 'A' } }));
+   context.Assistant_set_context({ type: 'dls_list' });
+   await send('supprime');
+   assert.equal(messages()[1].children.length, 0);
+ });
+
 test('shows a refused action, SSE errors and JSON errors', async () =>
  { let run = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: null, action_error: 'Module inconnu' }));
    await run.send('renomme');

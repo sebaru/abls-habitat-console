@@ -59,12 +59,14 @@ test('asks before replacing a draft changed since the request', () =>
    assert.equal(context.SourceCode.text, 'A\nX\nC');
  });
 
-test('blocks renaming the module while the draft is not saved', () =>
+test('blocks renaming or editing the module while the draft is not saved', () =>
  { const { context } = makeContext({ tech_id: 'TEST' });
    const assistant = context.Dls_Assistant_context('TEST');
-   assert.equal(assistant.check_action(), null);
+   assert.equal(assistant.check_action({ action: 'dls_rename' }), null);
    context.SourceCode.text = 'A\nB';
-   assert.match(assistant.check_action(), /Enregistrez/);
+   assert.match(assistant.check_action({ action: 'dls_rename' }), /Enregistrez/);
+   assert.match(assistant.check_action({ action: 'dls_set' }), /Enregistrez/);
+   assert.equal(assistant.check_action({ action: 'dls_restart' }), null);
  });
 
 test('checks the reviewed draft as a dry run and reports errors returned with HTTP 200', () =>
