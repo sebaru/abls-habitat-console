@@ -141,7 +141,8 @@
   }
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
-  { var legacy = window.location.pathname.match(/^\/agents\/([^/]+)$/);         /* Ancienne URL /agents/{classe} */
+  { Assistant_set_context ( AGENT_Assistant_context () );
+    var legacy = window.location.pathname.match(/^\/agents\/([^/]+)$/);         /* Ancienne URL /agents/{classe} */
     var params = new URLSearchParams(window.location.search);
     AGENT_filters.classe  = (legacy ? decodeURIComponent(legacy[1]) : (params.get("classe") || ""));
     AGENT_filters.serveur = params.get("serveur") || "";

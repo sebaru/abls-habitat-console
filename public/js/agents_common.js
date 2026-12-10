@@ -94,6 +94,19 @@
  function AGENT_class ( classe )
   { return ( AGENT_CLASSES[classe] || { label: classe, icon: "robot", tab: null, load: null, set: null, fields: [] } ); }
 
+ function AGENT_Assistant_context ( tech_id )
+  { return { type: tech_id ? "agent_detail" : "agent_list",
+             key: tech_id ? "agent_detail:" + tech_id : "agent_list",
+             title: tech_id ? "Assistant — agent " + tech_id : "Assistant — agents",
+             notice: "Votre demande et l'inventaire des agents sont envoyés %FOURNISSEUR%. " +
+                     "Ne saisissez aucun mot de passe, clé ou secret dans l'assistant.",
+             data: function () { return tech_id ? { agent_tech_id: tech_id } : {}; },
+             after_action: function (action)
+              { if (action.action == "agent_delete" && tech_id) Redirect ( "/agents" );
+                else AGENT_changed();
+              }
+           }; }
+
  function AGENT_url ( classe, agent_tech_id, tab )
   { var url = "/agents/"+encodeURIComponent(classe)+"/"+encodeURIComponent(agent_tech_id);
     return ( tab ? url+"/"+tab : url );
@@ -318,7 +331,8 @@
   }
 /********************************************* En-tête commun des pages d'instance ********************************************/
  function AGENT_Header ( classe, agent_tech_id, active_tab )
-  { var def  = AGENT_class(classe);
+  { Assistant_set_context ( AGENT_Assistant_context ( agent_tech_id ) );
+    var def  = AGENT_class(classe);
     var tabs = [ { path: null, label: "Supervision", icon: "heartbeat" } ];
     if (def.set) tabs.push ( { path: "parametres", label: "Paramètres", icon: "cog" } );
     if (def.tab) tabs.push ( { path: def.tab, label: AGENT_TABS[def.tab].label, icon: AGENT_TABS[def.tab].icon } );
@@ -494,7 +508,7 @@
      }, null );
   }
 /********************************************* Création d'un agent ************************************************************/
- function AGENT_Create ( classe )
+ function AGENT_Create ( classe, tech_id, server_uuid )
   { var def = AGENT_class(classe);
     if (!def.set) return;
     if (!$('#idAGENTCREATE').length)
@@ -511,8 +525,8 @@
      }
     $('#idAGENTCREATETitre').text ( "Ajouter un agent " + def.label );
     $('#idAGENTCREATEBody').html ( AGENT_Form_html ( "idAGENTCREATE", classe ) );
-    AGENT_Form_fill ( "idAGENTCREATE", classe, null );
-    $('#idAGENTCREATETechID').val("").off("input").on("input", function () { Controle_tech_id ( "idAGENTCREATE", null ); } ).trigger("input");
+    AGENT_Form_fill ( "idAGENTCREATE", classe, server_uuid ? { server_uuid: server_uuid } : null );
+    $('#idAGENTCREATETechID').val(tech_id || "").off("input").on("input", function () { Controle_tech_id ( "idAGENTCREATE", null ); } ).trigger("input");
     $('#idAGENTCREATEValider').off("click").on("click", function ()
      { var request = AGENT_Form_payload ( "idAGENTCREATE", classe );
        $('#idAGENTCREATE').modal("hide");

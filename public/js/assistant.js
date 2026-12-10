@@ -318,6 +318,56 @@
      },
   };
 
+ function Assistant_agent_action ( label, path, details )
+  { return { title: function (a) { return label + " " + a.agent_tech_id; },
+             details: function (a) { return a.agent_classe + " · serveur " + a.server_tech_id + ". " + details; },
+             button: label + "…", done_label: "Demande envoyée", danger: true,
+             confirm: function (a) { return [ label + " cet agent ?", details, a.agent_tech_id + " · " + a.server_tech_id ]; },
+             path: path,
+             payload: function (a) { return { agent_tech_id: a.agent_tech_id }; },
+             toast: function (a) { return "Demande envoyée pour " + a.agent_tech_id; } };
+  }
+
+ AssistantActions.agent_restart = Assistant_agent_action ( "Redémarrer", "/agent/restart",
+   "Une demande de redémarrage sera envoyée ; l'état devra être vérifié ensuite." );
+ AssistantActions.agent_start = Assistant_agent_action ( "Démarrer", "/agent/start",
+   "Une demande de démarrage sera envoyée sans changer l'activation." );
+ AssistantActions.agent_stop = Assistant_agent_action ( "Arrêter", "/agent/stop",
+   "Une demande d'arrêt sera envoyée sans désactiver l'agent." );
+ AssistantActions.agent_test = Assistant_agent_action ( "Tester", "/agent/test", "Une demande de test sera envoyée." );
+ AssistantActions.agent_enable = Assistant_agent_action ( "Modifier l'activation de", "/agent/enable",
+   "L'état d'activation sera modifié et une commande sera envoyée." );
+ AssistantActions.agent_enable.title = function (a) { return (a.enable ? "Activer " : "Désactiver ") + a.agent_tech_id; };
+ AssistantActions.agent_enable.details = function (a)
+  { return a.agent_classe + " · serveur " + a.server_tech_id + ". " +
+           (a.enable ? "L'agent sera activé et son démarrage demandé." : "L'agent sera désactivé et son arrêt demandé."); };
+ AssistantActions.agent_enable.payload = function (a) { return { agent_tech_id: a.agent_tech_id, enable: a.enable }; };
+ AssistantActions.agent_log_level = Assistant_agent_action ( "Changer les logs de", "/agent/log_level",
+   "Le niveau de journalisation sera modifié." );
+ AssistantActions.agent_log_level.details = function (a)
+  { return a.agent_classe + " · serveur " + a.server_tech_id + ". Niveau : " + a.old_log_level + " → " + a.log_level; };
+ AssistantActions.agent_log_level.payload = function (a) { return { agent_tech_id: a.agent_tech_id, log_level: a.log_level }; };
+ AssistantActions.agent_delete = Assistant_agent_action ( "Supprimer", "/agent/delete",
+   "L'agent et son D.L.S associé seront supprimés ; son arrêt sera demandé." );
+ AssistantActions.agent_delete.details = function (a)
+  { return a.agent_classe + " · serveur " + a.server_tech_id + ". D.L.S associé : " + a.dls_count +
+           " ; mappings concernés : " + a.mappings_count + " ; modules qui le référencent : " + a.references_count +
+           ". Le D.L.S et ses données liées seront supprimés. Les mappings et références peuvent subsister."; };
+ AssistantActions.agent_delete.method = "DELETE";
+ AssistantActions.agent_delete.typed = true;
+ AssistantActions.agent_delete.done_label = "Supprimé";
+ AssistantActions.agent_delete.payload = function (a)
+  { return { agent_tech_id: a.agent_tech_id, expected_agent_classe: a.agent_classe, expected_server_tech_id: a.server_tech_id,
+             dls_count: a.dls_count, mappings_count: a.mappings_count, references_count: a.references_count }; };
+ AssistantActions.agent_create =
+  { title: function (a) { return "Créer " + a.agent_tech_id + " (" + a.classe + ")"; },
+    details: function (a) { return "Ouvre le formulaire existant" + (a.server_tech_id ? " sur " + a.server_tech_id : "") +
+                                  ". Vérifiez le serveur et saisissez les secrets uniquement dans ce formulaire."; },
+    button: "Ouvrir le formulaire", done_label: "Formulaire ouvert", danger: false,
+    confirm: function () { return null; },
+    open: function (a) { AGENT_Create ( a.classe, a.agent_tech_id, a.server_uuid ); }
+  };
+
  function Assistant_action_value ( value, action )
   { return typeof value == "function" ? value ( action ) : value; }
 
@@ -342,7 +392,18 @@
        if (refused) { Show_Error ( refused ); return; }
        var confirm = def.confirm ( action );
        if (!confirm) { Assistant_run_action ( context, action, button ); return; }
-       Show_modal_del ( confirm[0], confirm[1], confirm[2], function () { Assistant_run_action ( context, action, button ); } );
+       if (def.typed)
+        { Show_modal_del ( confirm[0], confirm[1], confirm[2],
+                           function () { if ($("#idAssistantConfirmAgent").val() === action.agent_tech_id)
+                                            Assistant_run_action ( context, action, button ); },
+                           { html: "<label for='idAssistantConfirmAgent' class='form-label'>Saisissez l'identifiant pour confirmer</label>" +
+                                   "<input id='idAssistantConfirmAgent' class='form-control' autocomplete='off'>" } );
+          $("#idModalDelValider").prop("disabled", true);
+          $("#idAssistantConfirmAgent").on("input", function ()
+           { $("#idModalDelValider").prop("disabled", $(this).val() !== action.agent_tech_id); });
+          $("#idModalDel").one("hidden.bs.modal", function () { $("#idModalDelValider").prop("disabled", false); });
+        }
+       else Show_modal_del ( confirm[0], confirm[1], confirm[2], function () { Assistant_run_action ( context, action, button ); } );
      });
     card.append(title, details, button);
     message.append(card);
@@ -350,11 +411,13 @@
 
  function Assistant_run_action ( context, action, button )
   { var def = AssistantActions[action.action];
+    if (AssistantContext.key != context.key) { Show_Error ( "La page a changé. Renouvelez votre demande." ); return; }
+    if (def.open) { def.open ( action ); return; }
     button.disabled = true;
-    Send_to_API ( "POST", def.path, def.payload ( action ), function ()
+    Send_to_API ( def.method || "POST", def.path, def.payload ( action ), function ()
      { button.innerHTML = '<i class="fas fa-check"></i> ' + Assistant_action_value ( def.done_label, action );
        Show_toast_ok ( def.toast ( action ) );
-       if (context.after_action) context.after_action ( action );
+       if (context.after_action && AssistantContext.key == context.key) context.after_action ( action );
      }, function () { button.disabled = false; } );
   }
 

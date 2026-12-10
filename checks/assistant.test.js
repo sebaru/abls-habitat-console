@@ -141,6 +141,69 @@ test('ignores unknown actions', async () =>
    assert.equal(messages()[1].children.length, 0);
  });
 
+test('agent commands require confirmation and report the request, not completion', async () =>
+ { const proposed = { action: 'agent_restart', agent_tech_id: 'P1', agent_classe: 'phidget', server_tech_id: 'S1' };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let confirm;
+   context.Show_modal_del = (title, text, detail, callback) => { confirm = callback; };
+   context.Assistant_set_context({ type: 'agent_list' });
+   await send('redémarre P1');
+   const card = messages()[1].children[0];
+   card.children[2].listeners.click();
+   assert.equal(context.calls.length, 0);
+   confirm();
+   assert.deepEqual(plain(context.calls), [{ method: 'POST', url: '/agent/restart', request: { agent_tech_id: 'P1' } }]);
+   assert.match(context.toast, /Demande envoyée/);
+ });
+
+test('agent action payloads use the corresponding routes', async () =>
+ { const cases = [
+     ['agent_start', '/agent/start', {}], ['agent_stop', '/agent/stop', {}],
+     ['agent_test', '/agent/test', {}], ['agent_enable', '/agent/enable', { enable: false }],
+     ['agent_log_level', '/agent/log_level', { log_level: 7 }]
+   ];
+   for (const [type, url, fields] of cases)
+    { const proposed = { action: type, agent_tech_id: 'P1', agent_classe: 'phidget', server_tech_id: 'S1', ...fields };
+      const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+      context.Assistant_set_context({ type: 'agent_list' });
+      await send(type);
+      messages()[1].children[0].children[2].listeners.click();
+      assert.deepEqual(plain(context.calls[0]), { method: 'POST', url, request: { agent_tech_id: 'P1', ...fields } });
+    }
+ });
+
+test('creation opens a prefilled form without calling a creation route', async () =>
+ { const proposed = { action: 'agent_create', agent_tech_id: 'NEW', classe: 'gpiod' };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let opened;
+   context.AGENT_Create = (classe, id) => { opened = [classe, id]; };
+   context.Assistant_set_context({ type: 'agent_list' });
+   await send('crée un agent');
+   messages()[1].children[0].children[2].listeners.click();
+   assert.deepEqual(opened, ['gpiod', 'NEW']);
+   assert.equal(context.calls.length, 0);
+ });
+
+test('agent deletion requires the exact identifier and sends the dependency snapshot', async () =>
+ { const proposed = { action: 'agent_delete', agent_tech_id: 'P1', agent_classe: 'phidget', server_tech_id: 'S1',
+                      dls_count: 1, mappings_count: 2, references_count: 3 };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let confirm, value = '';
+   const jq = { val: () => value, on: () => jq, one: () => jq, prop: () => jq };
+   context.Show_modal_del = (title, text, detail, callback) => { confirm = callback; };
+   context.Assistant_set_context({ type: 'agent_list' });
+   await send('supprime');
+   context.$ = () => jq;
+   messages()[1].children[0].children[2].listeners.click();
+   confirm();
+   assert.equal(context.calls.length, 0);
+   value = 'P1';
+   confirm();
+   assert.deepEqual(plain(context.calls[0]), { method: 'DELETE', url: '/agent/delete',
+     request: { agent_tech_id: 'P1', expected_agent_classe: 'phidget', expected_server_tech_id: 'S1',
+                dls_count: 1, mappings_count: 2, references_count: 3 } });
+ });
+
 test('shows a refused action, SSE errors and JSON errors', async () =>
  { let run = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: null, action_error: 'Module inconnu' }));
    await run.send('renomme');
