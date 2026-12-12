@@ -134,8 +134,7 @@
        if (!Response || Response.dry_run !== true)                       /* Ne jamais présenter un autre résultat comme un essai */
         { show ( "danger", "Réponse inattendue de l'API : vérification sans enregistrement non confirmée." ); return; }
        var errorlog = (Response.errorlog || "").trim();
-       if (!Response.compil_status) show ( "danger", "Vérification impossible.\n" + errorlog );
-       else if (Response.error_count)
+       if (Response.error_count)
         show ( "danger", Response.error_count + " erreur(s), " + (Response.warning_count || 0) + " avertissement(s) :\n" + errorlog );
        else if (Response.warning_count) show ( "warning", Response.warning_count + " avertissement(s) :\n" + errorlog );
        else show ( "success", "Aucune erreur. Le module n'a pas été enregistré ni compilé." );
