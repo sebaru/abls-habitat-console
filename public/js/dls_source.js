@@ -1,6 +1,6 @@
  var Dls;
  var SourceCode;
- var DlsIAErrorlog = "";
+ var DlsIAErrorLog = "";
  var DlsSavedSource = null;                                         /* Dernier source chargé ou enregistré (compilé) */
 
  function Go_to_messages ()
@@ -133,16 +133,16 @@
      { button.disabled = false;
        if (!Response || Response.dry_run !== true)                       /* Ne jamais présenter un autre résultat comme un essai */
         { show ( "danger", "Réponse inattendue de l'API : vérification sans enregistrement non confirmée." ); return; }
-       var errorlog = (Response.errorlog || "").trim();
+       var error_log = (Response.error_log || "").trim();
        if (Response.error_count)
-        show ( "danger", Response.error_count + " erreur(s), " + (Response.warning_count || 0) + " avertissement(s) :\n" + errorlog );
-       else if (Response.warning_count) show ( "warning", Response.warning_count + " avertissement(s) :\n" + errorlog );
+        show ( "danger", Response.error_count + " erreur(s), " + (Response.warning_count || 0) + " avertissement(s) :\n" + error_log );
+       else if (Response.warning_count) show ( "warning", Response.warning_count + " avertissement(s) :\n" + error_log );
        else show ( "success", "Aucune erreur. Le module n'a pas été enregistré ni compilé." );
      }, function(xhr)
      { button.disabled = false;
        var Response;
        try { Response = JSON.parse(xhr.responseText); } catch (e) { Response = undefined; }
-       show ( "danger", "Vérification impossible : " + ((Response && (Response.errorlog || Response.api_error)) || ("HTTP " + xhr.status)) );
+       show ( "danger", "Vérification impossible : " + ((Response && (Response.error_log || Response.api_error)) || ("HTTP " + xhr.status)) );
      } );
   }
 /****************************************** Contexte de l'assistant pour ce module ********************************************/
@@ -160,7 +160,7 @@
                 { label: "Modifier…", placeholder: "Décrivez la modification souhaitée" } ],
        data: function ()
         { return { tech_id: Dls ? Dls.tech_id : tech_id, sourcecode: SourceCode ? SourceCode.getDoc().getValue() : "",
-                   errorlog: DlsIAErrorlog };
+                   error_log: DlsIAErrorLog };
         },
        on_source: Dls_IA_add_proposal,
        check_action: function (action)
@@ -195,8 +195,8 @@
     Send_to_API ( "POST", "/dls/compil", json_request, function(Response)
      { DlsSavedSource = json_request.sourcecode;
        Dls_Review_clear ();
-       $("#idErrorLog").html(Response.errorlog.replace(/(?:\r\n|\r|\n)/g, '<br>'));
-       DlsIAErrorlog = Response.errorlog || "";
+       $("#idErrorLog").html(Response.error_log.replace(/(?:\r\n|\r|\n)/g, '<br>'));
+       DlsIAErrorLog = Response.error_log || "";
        $("#idErrorLog").removeClass("alert-info alert-warning alert-danger alert-success");
             if (Response.error_count)   { $("#idErrorLog").addClass("alert-danger"); }                               /* Error */
        else if (Response.warning_count) { $("#idErrorLog").addClass("alert-warning"); }                                 /* OK */
@@ -242,8 +242,8 @@
        $("#idSourceSynoptique").empty().append( $("<a>").attr("href", "/atelier/"+Response.page).attr("target","_blank").text(Response.page) );
        SourceCode.getDoc().setValue(Response.sourcecode);
        DlsSavedSource = Response.sourcecode;
-       DlsIAErrorlog = Response.errorlog || "";
-       $("#idErrorLog").html(Response.errorlog.replace(/(?:\r\n|\r|\n)/g, '<br>'));
+       DlsIAErrorLog = Response.error_log || "";
+       $("#idErrorLog").html(Response.error_log.replace(/(?:\r\n|\r|\n)/g, '<br>'));
             if (Response.error_count)   { $("#idErrorLog").addClass("alert-danger"); }                        /* Error */
        else if (Response.warning_count) { $("#idErrorLog").addClass("alert-warning"); }                          /* OK */
        else $("#idErrorLog").addClass("alert-success").html("No error");
