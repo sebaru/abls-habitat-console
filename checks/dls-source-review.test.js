@@ -79,7 +79,7 @@ test('sends the compilation log as error_log in the assistant context', () =>
 
 test('checks the reviewed draft as a dry run and reports errors returned with HTTP 200', () =>
  { const { context, elements } = makeContext({ tech_id: 'TEST', package: 'custom' },
-     { dry_run: true, compil_status: true, error_count: 1, warning_count: 0, error_log: 'Ligne 3: erreur' });
+     { dry_run: true, error_count: 1, warning_count: 0, error_log: 'Ligne 3: erreur' });
    context.Dls_Review_open('A\nX\nC', 'A\nB\nC');
    assert.equal(elements.idDlsReviewCheck.disabled, false);
    context.Dls_Review_check();
@@ -90,7 +90,7 @@ test('checks the reviewed draft as a dry run and reports errors returned with HT
 
 test('never reports success when the API does not confirm the dry run', () =>
  { const { context, elements } = makeContext({ tech_id: 'TEST', package: '' },
-     { compil_status: true, error_count: 0, warning_count: 0, error_log: '' });
+     { error_count: 0, warning_count: 0, error_log: '' });
    context.Dls_Review_open('A\nX\nC', 'A\nB\nC');
    context.Dls_Review_check();
    assert.match(elements.idDlsReviewResult.className, /alert-danger/);
