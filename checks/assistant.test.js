@@ -204,6 +204,43 @@ test('agent deletion requires the exact identifier and sends the dependency snap
                 dls_count: 1, mappings_count: 2, references_count: 3 } });
  });
 
+test('synoptic modification confirms and sends only requested changes', async () =>
+ { const proposed = { action: 'syn_set', syn_id: 10001, page: 'A', libelle: 'Ancien', parent_id: 1,
+                      parent_page: 'HOME', new_libelle: 'Nouveau', new_parent_id: 10002, new_parent_page: 'B' };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let confirm;
+   context.Show_modal_del = (title, text, detail, callback) => { confirm = callback; };
+   context.Assistant_set_context({ type: 'syn_list' });
+   await send('modifie');
+   const card = messages()[1].children[0];
+   assert.match(card.children[1].textContent, /Ancien → Nouveau/);
+   card.children[2].listeners.click();
+   assert.equal(context.calls.length, 0);
+   confirm();
+   assert.deepEqual(plain(context.calls[0]), { method: 'POST', url: '/syn/set',
+     request: { syn_id: 10001, libelle: 'Nouveau', parent_id: 10002 } });
+ });
+
+test('synoptic deletion requires its page and sends a simple command', async () =>
+ { const proposed = { action: 'syn_delete', syn_id: 10001, page: 'A', parent_id: 1, parent_page: 'HOME' };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let confirm, value = '';
+   const jq = { val: () => value, on: () => jq, one: () => jq, prop: () => jq };
+   context.Show_modal_del = (title, text, detail, callback) => { confirm = callback; };
+   context.Assistant_set_context({ type: 'syn_list' });
+   await send('supprime');
+   context.$ = () => jq;
+   const card = messages()[1].children[0];
+   assert.match(card.children[1].textContent, /remonteront au parent actuel/);
+   card.children[2].listeners.click();
+   confirm();
+   assert.equal(context.calls.length, 0);
+   value = 'A';
+   confirm();
+   assert.deepEqual(plain(context.calls[0]), { method: 'DELETE', url: '/syn/delete',
+     request: { syn_id: 10001 } });
+ });
+
 test('shows a refused action, SSE errors and JSON errors', async () =>
  { let run = makeContext(done({ reply: 'Je propose.', sourcecode: null, action: null, action_error: 'Module inconnu' }));
    await run.send('renomme');

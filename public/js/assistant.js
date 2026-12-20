@@ -318,6 +318,39 @@
      },
   };
 
+ AssistantActions.syn_set =
+  { title: function (a) { return "Modifier " + a.page; },
+    details: function (a)
+     { var changes = [];
+       if (a.new_libelle !== undefined) changes.push ( "Libellé : " + a.libelle + " → " + a.new_libelle );
+       if (a.new_page !== undefined) changes.push ( "Page : " + a.page + " → " + a.new_page );
+       if (a.new_parent_id !== undefined) changes.push ( "Parent : " + (a.parent_page || "#" + a.parent_id) + " → " + a.new_parent_page );
+       return changes.join("\n");
+     },
+    button: "Modifier…", done_label: "Modifié", danger: false,
+    confirm: function (a) { return [ "Modifier ce synoptique ?", "Vérifiez les modifications proposées.", a.page ]; },
+    path: "/syn/set",
+    payload: function (a)
+     { var result = { syn_id: a.syn_id };
+       if (a.new_libelle !== undefined) result.libelle = a.new_libelle;
+       if (a.new_page !== undefined) result.page = a.new_page;
+       if (a.new_parent_id !== undefined) result.parent_id = a.new_parent_id;
+       return result;
+     },
+    toast: function (a) { return "Synoptique " + a.page + " modifié"; },
+  };
+ AssistantActions.syn_delete =
+  { title: function (a) { return "Supprimer " + a.page; },
+    details: function (a)
+     { return "Les éléments directement rattachés remonteront au parent actuel. Les associations caméra déjà présentes ne seront pas dupliquées."; },
+    button: "Supprimer…", done_label: "Supprimé", danger: true, typed: true,
+    typed_value: function (a) { return a.page; },
+    confirm: function (a) { return [ "Supprimer ce synoptique ?", "Les éléments directement rattachés remonteront au parent.", a.page ]; },
+    method: "DELETE", path: "/syn/delete",
+    payload: function (a) { return { syn_id: a.syn_id }; },
+    toast: function (a) { return "Synoptique " + a.page + " supprimé"; },
+  };
+
  function Assistant_agent_action ( label, path, details )
   { return { title: function (a) { return label + " " + a.agent_tech_id; },
              details: function (a) { return a.agent_classe + " · serveur " + a.server_tech_id + ". " + details; },
@@ -393,14 +426,15 @@
        var confirm = def.confirm ( action );
        if (!confirm) { Assistant_run_action ( context, action, button ); return; }
        if (def.typed)
-        { Show_modal_del ( confirm[0], confirm[1], confirm[2],
-                           function () { if ($("#idAssistantConfirmAgent").val() === action.agent_tech_id)
+        { var typed_value = def.typed_value ? def.typed_value ( action ) : action.agent_tech_id;
+          Show_modal_del ( confirm[0], confirm[1], confirm[2],
+                           function () { if ($("#idAssistantConfirmAgent").val() === typed_value)
                                             Assistant_run_action ( context, action, button ); },
                            { html: "<label for='idAssistantConfirmAgent' class='form-label'>Saisissez l'identifiant pour confirmer</label>" +
                                    "<input id='idAssistantConfirmAgent' class='form-control' autocomplete='off'>" } );
           $("#idModalDelValider").prop("disabled", true);
           $("#idAssistantConfirmAgent").on("input", function ()
-           { $("#idModalDelValider").prop("disabled", $(this).val() !== action.agent_tech_id); });
+           { $("#idModalDelValider").prop("disabled", $(this).val() !== typed_value); });
           $("#idModalDel").one("hidden.bs.modal", function () { $("#idModalDelValider").prop("disabled", false); });
         }
        else Show_modal_del ( confirm[0], confirm[1], confirm[2], function () { Assistant_run_action ( context, action, button ); } );

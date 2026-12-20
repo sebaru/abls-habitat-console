@@ -156,6 +156,14 @@
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
   { console.log ("in load synoptique !");
+    Assistant_set_context (
+     { type: "syn_list",
+       title: "Assistant — synoptiques",
+       notice: "Votre demande et la liste des synoptiques accessibles sont envoyées %FOURNISSEUR%. " +
+               "Vous confirmez chaque modification ou suppression.",
+       placeholder: "Ex : déplace le synoptique CHAMBRE sous ETAGE",
+       after_action: function () { if (document.getElementById("idTableSYN")) SYN_Refresh(); },
+     } );
     $('#idTableSYN').DataTable(
        { pageLength : 25,
          fixedHeader: true,
