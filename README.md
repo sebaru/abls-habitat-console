@@ -20,6 +20,13 @@ It permits to manage domains and user access, to handle synoptics, DLS modules, 
 
 The API status page displays the Whisper speech recognition and Ollama server URLs returned by `/status`.
 
+## Synoptic assistant
+
+From the synoptic list, the assistant can propose creating an empty synoptic,
+without any DLS module. Its creation button opens the existing form with the
+parent, label and page prefilled. Review the settings and submit the form to
+create the synoptic; the proposal itself does not write anything.
+
 ## Action buttons
 
 Page action bars use standard Bootstrap buttons with `text-nowrap flex-shrink-0`.

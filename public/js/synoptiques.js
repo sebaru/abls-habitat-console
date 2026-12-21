@@ -41,7 +41,7 @@
      }*/
   }
 /********************************************* Afichage du modal d'edition synoptique *****************************************/
- function SYN_Add ( syn_id )
+ function SYN_Add ( syn_id, page, libelle )
   { selection = $('#idTableSYN').DataTable().row("#"+syn_id).data();
     $('#idModalSynEditTitre').text ( "Ajouter un synoptique" );
     $('#idModalSynEditPPage').empty();
@@ -52,12 +52,13 @@
                                                                          } ),
              function ( i, syn )
               { $('#idModalSynEditPPage').append("<option value='"+syn.syn_id+"'>"+syn.page+"</option>"); } );
+    $('#idModalSynEditPPage').attr("disabled", false);
     if (syn_id>0) $('#idModalSynEditPPage').val ( syn_id );
-    $('#idModalSynEditPage').val("");
+    $('#idModalSynEditPage').val(page || "");
     $('#idModalSynEditPage').attr("oninput", "Synoptique_set_controle_page(null)");
     Synoptique_set_controle_page (null)
     $('#idModalSynEditAffichage').val("0");
-    $('#idModalSynEditLibelle').val("");
+    $('#idModalSynEditLibelle').val(libelle || "");
     $('#idModalSynEditAccessLevel').attr("max", localStorage.getItem("access_level") ).val(0);
     $('#idModalSynEditValider').attr( "onclick", "SYN_Set('0')" );
     $('#idModalSynEdit').modal("show");
@@ -160,8 +161,8 @@
      { type: "syn_list",
        title: "Assistant — synoptiques",
        notice: "Votre demande et la liste des synoptiques accessibles sont envoyées %FOURNISSEUR%. " +
-               "Vous confirmez chaque modification ou suppression.",
-       placeholder: "Ex : déplace le synoptique CHAMBRE sous ETAGE",
+               "La création ouvre un formulaire à valider. Vous confirmez chaque modification ou suppression.",
+       placeholder: "Ex : ajoute un synoptique Onduleur sous ENERGIE",
        after_action: function () { if (document.getElementById("idTableSYN")) SYN_Refresh(); },
      } );
     $('#idTableSYN').DataTable(

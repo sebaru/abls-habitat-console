@@ -204,6 +204,28 @@ test('agent deletion requires the exact identifier and sends the dependency snap
                 dls_count: 1, mappings_count: 2, references_count: 3 } });
  });
 
+test('synoptic creation opens the prefilled form without creating a synoptic', async () =>
+ { const proposed = { action: 'syn_create', parent_id: 10002, parent_page: 'ENERGIE',
+                      page: 'ONDULEUR_OZOFW1', libelle: 'Onduleur OZOFW1' };
+   const { context, send, messages } = makeContext(done({ reply: 'Je propose.', action: proposed }));
+   let opened;
+   context.SYN_Add = (...args) => { opened = args; };
+   context.Assistant_set_context({ type: 'syn_list' });
+   await send('ajoute un synoptique "Onduleur OZOFW1" sur le synoptique parent ENERGIE');
+   assert.equal(opened, undefined);
+   const card = messages()[1].children[0];
+   assert.match(card.children[1].textContent, /ENERGIE/);
+   assert.match(card.children[1].textContent, /Aucun D.L.S requis/);
+   card.children[2].listeners.click();
+   assert.deepEqual(opened, [10002, 'ONDULEUR_OZOFW1', 'Onduleur OZOFW1']);
+   assert.equal(context.calls.length, 0);
+   context.Assistant_reset_context();
+   opened = undefined;
+   card.children[2].listeners.click();
+   assert.equal(opened, undefined);
+   assert.match(context.error, /La page a changé/);
+ });
+
 test('synoptic modification confirms and sends only requested changes', async () =>
  { const proposed = { action: 'syn_set', syn_id: 10001, page: 'A', libelle: 'Ancien', parent_id: 1,
                       parent_page: 'HOME', new_libelle: 'Nouveau', new_parent_id: 10002, new_parent_page: 'B' };

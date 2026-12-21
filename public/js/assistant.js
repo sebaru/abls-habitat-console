@@ -318,6 +318,14 @@
      },
   };
 
+ AssistantActions.syn_create =
+  { title: function (a) { return "Créer " + a.libelle; },
+    details: function (a) { return "Page : " + a.page + " · parent : " + a.parent_page +
+                                  ". Aucun D.L.S requis. Vérifiez le formulaire avant de créer le synoptique."; },
+    button: "Ouvrir le formulaire", done_label: "Formulaire ouvert", danger: false,
+    confirm: function () { return null; },
+    open: function (a) { SYN_Add ( a.parent_id, a.page, a.libelle ); }
+  };
  AssistantActions.syn_set =
   { title: function (a) { return "Modifier " + a.page; },
     details: function (a)
