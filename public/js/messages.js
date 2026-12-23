@@ -1,4 +1,4 @@
- var SMSG_NOTIF = [ { valeur: -1, texte: "Use DLS Settings" },
+ var SMS_NOTIF = [ { valeur: -1, texte: "Use DLS Settings" },
                     { valeur:  0, texte: "No" },
                     { valeur:  1, texte: "Yes" },
                     { valeur:  2, texte: "OVH_Only" },
@@ -18,7 +18,7 @@
   { var json_request =
        { tech_id         : selection.tech_id,
          acronyme        : selection.acronyme,
-         notif_sms       : parseInt($('#idMSGEditNotifSMSG').val()),
+         notif_sms       : parseInt($('#idMSGEditNotifSMS').val()),
          notif_chat      : parseInt($('#idMSGEditNotifIMSG').val()),
          audio_zone_name : $('#idMSGEditAudioZone').val(),
          audio_libelle   : $('#idMSGEditAudioLibelle').val(),
@@ -35,7 +35,7 @@
   { selection = $('#idTableMESSAGES').DataTable().row("#"+msg_id).data();
     $('#idMSGEditTitre').text("Editer les paramètres du message " + selection.tech_id+":"+selection.acronyme);
     $('#idMSGEditLibelle').prop ("disabled", true).val( selection.libelle );
-    $('#idMSGEditNotifSMSG').replaceWith ( Select ( "idMSGEditNotifSMSG", null, SMSG_NOTIF, selection.notif_sms ) );
+    $('#idMSGEditNotifSMS').replaceWith ( Select ( "idMSGEditNotifSMS", null, SMS_NOTIF, selection.notif_sms ) );
     $('#idMSGEditNotifIMSG').replaceWith ( Select ( "idMSGEditNotifIMSG", null, IMSG_NOTIF, selection.notif_chat ) );
     Select_from_api ( "idMSGEditAudioZone", "/audio/zones/list", null, "audio_zones", "audio_zone_name", function (Response)
                         { return ( Response.audio_zone_name ); }, selection.audio_zone_name );
@@ -54,11 +54,7 @@
        fixedHeader: true, paging: false, ordering: true, searching: true,
        ajax: { url : $ABLS_API+"/message/list", type : "GET", dataSrc: "messages", contentType: "application/json",
                data: function() { return ( (vars[2] ? "tech_id="+vars[2] : null) ); },
-               error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
              },
        rowId: "msg_id",
        columns:
@@ -84,25 +80,25 @@
              "render": function (item)
                { return( htmlEncode ( item.acronyme ) ); }
            },
-           { "data": null, "title":"Libelle", "className": "align-middle text-center",
+           { "data": null, "title":"Libelle", "className": "align-middle text-center d-none d-md-table-cell",
              "render": function (item)
                { return( htmlEncode(item.libelle) ); }
            },
-           { "data": null, "title":"Zone Audio", "className": "align-middle text-center",
+           { "data": null, "title":"Zone Audio", "className": "align-middle text-center d-none d-md-table-cell",
              "render": function (item)
                { return( Lien ( "/audio/zone/"+item.audio_zone_name, "Voir la zone "+item.audio_zone_name, item.audio_zone_name ) ); }
            },
-           { "data": null, "title":"GSM", "className": "align-middle text-center",
+           { "data": null, "title":"GSM", "className": "align-middle text-center d-none d-lg-table-cell",
              "render": function (item)
-               { var result = SMSG_NOTIF.filter ( function(notif) { return(notif.valeur == item.notif_sms); } )[0].texte;
+               { var result = SMS_NOTIF.filter ( function(notif) { return(notif.valeur == item.notif_sms); } )[0].texte;
                  if (item.notif_sms == -1)
                  result = result + "(=" +
-                                   SMSG_NOTIF.filter ( function(notif) { return(notif.valeur == item.notif_sms_by_dls); } )[0].texte +
+                                   SMS_NOTIF.filter ( function(notif) { return(notif.valeur == item.notif_sms_by_dls); } )[0].texte +
                                    ")";
                  return ( result );
                }
            },
-           { "data": null, "title":"Chat", "className": "align-middle text-center",
+           { "data": null, "title":"Chat", "className": "align-middle text-center d-none d-lg-table-cell",
              "render": function (item)
                { var result = IMSG_NOTIF.filter ( function(notif) { return(notif.valeur == item.notif_chat); } )[0].texte;
                  if (item.notif_chat == -1)
@@ -114,15 +110,14 @@
            },
            { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
              "render": function (item)
-               { boutons = Bouton_actions_start ();
-                 boutons += Bouton_actions_add ( "primary", "Configurer le message", "MSG_Edit", item.msg_id, "pen", null );
-                 boutons += Bouton_actions_end ();
+               { boutons = Bouton_deroulant_start();
+                 boutons += Bouton_deroulant_add ( "primary", "Configurer le message", "MSG_Edit", item.msg_id, "pen" );
+                 boutons += Bouton_deroulant_end ();
                  return(boutons);
                },
            }
          ],
        /*order: [ [0, "desc"] ],*/
-       /*responsive: true,*/
      });
   }
 /*----------------------------------------------------------------------------------------------------------------------------*/

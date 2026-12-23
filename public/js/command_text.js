@@ -4,28 +4,26 @@
 /**************************************** Supprime une connexion modbus *******************************************************/
  function COMMAND_TEXT_Del (mapping_id)
   { selection = $('#idTableTXT').DataTable().row("#"+mapping_id).data();
-    Show_modal_del ( "Supprimer le mapping "+selection.thread_acronyme,
+    Show_modal_del ( "Supprimer le mapping "+selection.agent_acronyme,
                      "Etes-vous sûr de vouloir supprimer ce mapping ?",
-                     selection.thread_acronyme + " - "+selection.tech_id +":"+ selection.acronyme,
-                     function () { Send_to_API ( 'DELETE', "/mapping/delete", { mapping_id: parseInt(mapping_id) },
-                                                 function () { COMMAND_TEXT_Refresh (); } )
-                                 });
+                     selection.agent_acronyme + " - "+selection.tech_id +":"+ selection.acronyme,
+                     function () { MAPPING_Unmap ( mapping_id, 'idTableTXT', COMMAND_TEXT_Refresh ); } );
   }
 /********************************************* Afichage du modal d'edition synoptique *****************************************/
  function COMMAND_TEXT_Add ( )
-  { var json_request = { thread_tech_id: "_COMMAND_TEXT", thread_acronyme: $('#idModalCommandTextAdd').val().toUpperCase(),
+  { var json_request = { agent_tech_id: "_COMMAND_TEXT", agent_acronyme: $('#idModalCommandTextAdd').val().toUpperCase(),
                          tech_id: "SYS", acronyme: "DEFAULT_MAP" };
     Send_to_API ( 'POST', "/mapping/set", json_request, function () { COMMAND_TEXT_Refresh (); });
   }
 /********************************************* Afichage du modal d'edition synoptique *****************************************/
  function COMMAND_TEXT_Map_DI ( mapping_id )
   { selection = $('#idTableTXT').DataTable().row("#"+mapping_id).data();
-    $('#idMODALMapTitre').text( "Mapper la commande textuelle '"+selection.thread_acronyme+"'" );
+    $('#idMODALMapTitre').text( "Mapper la commande textuelle '"+selection.agent_acronyme+"'" );
     $('#idMODALMapRechercherTechID').off("input").on("input", function () { Common_Updater_Choix_TechID ( "idMODALMap", "DI" ); } );
     Common_Updater_Choix_TechID ( "idMODALMap", "DI", selection.tech_id, selection.acronyme );
     $('#idMODALMapValider').off("click").on( "click", function ()
      { $('#idMODALMap').modal("hide");
-       COMMON_Map ( "_COMMAND_TEXT", selection.thread_acronyme,
+       COMMON_Map ( "_COMMAND_TEXT", selection.agent_acronyme,
                     $('#idMODALMapSelectTechID').val(),  $('#idMODALMapSelectAcronyme').val()
                   );
        COMMAND_TEXT_Refresh();
@@ -38,34 +36,24 @@
        { pageLength : 50,
          fixedHeader: true,
          rowId: "mapping_id", paging: false,
-         ajax: {	url : $ABLS_API+"/mapping/list",	type : "GET", dataSrc: "mappings", data: { "thread_tech_id": "_COMMAND_TEXT" },
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              },
+         ajax: {	url : $ABLS_API+"/mapping/list",	type : "GET", dataSrc: "mappings", data: { "agent_tech_id": "_COMMAND_TEXT" },
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); },
                },
 
          columns:
-          [ { "data": "thread_acronyme", "title":"Texte Source", "className": "align-middle text-center" },
-            { "data": null, "title":"Mapped on", "className": "align-middle text-center",
-              "render": function (item)
-                { if(item.tech_id)
-                   { return ( Lien ( "/dls/"+item.tech_id, "Voir la source", item.tech_id ) +":" + item.acronyme );
-                   } else return( "--" );
-                }
-            },
+          [ { "data": "agent_acronyme", "title":"Texte Source", "className": "align-middle text-center" },
+            { "data": null, "title":"Mapped on", "className": "align-middle text-center d-none d-md-table-cell", "render": MAPPING_Render_Mapped_on },
             { "data": null, "title":"Actions", "orderable": false, "render": function (item)
-                { boutons = Bouton_actions_start ();
-                  boutons += Bouton_actions_add ( "primary", "Mapper cette commande", "COMMAND_TEXT_Map_DI", item.mapping_id, "directions", null );
-                  boutons += Bouton_actions_add ( "danger", "Supprimer le mapping", "COMMAND_TEXT_Del", item.mapping_id, "trash", null );
-                  boutons += Bouton_actions_end ();
+                { boutons = Bouton_deroulant_start();
+                  boutons += Bouton_deroulant_add ( "primary", "Mapper cette commande", "COMMAND_TEXT_Map_DI", item.mapping_id, "directions" );
+                  boutons += Bouton_deroulant_add_spacer ();
+                  boutons += Bouton_deroulant_add ( "danger", "Supprimer le mapping", "COMMAND_TEXT_Del", item.mapping_id, "trash" );
+                  boutons += Bouton_deroulant_end ();
                   return(boutons);
                 },
             },
           ],
          /*order: [ [0, "desc"] ],*/
-         responsive: true,
        }
      );
 

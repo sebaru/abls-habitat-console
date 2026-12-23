@@ -31,11 +31,7 @@
        { pageLength : 50,
          fixedHeader: true,
          ajax: {	url : $ABLS_API+"/user/list",	type : "GET", dataSrc: "users", contentType: "application/json",
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              }
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
                },
          rowId: "user_uuid",
          columns:
@@ -55,27 +51,28 @@
               "render": function (item)
                 { return( htmlEncode(item.username) ); }
             },
-            { "data": null, "title": "Adresse Mail", "className": "align-middle ",
+            { "data": null, "title": "Adresse Mail", "className": "align-middle d-none d-md-table-cell ",
               "render": function (item)
                 { return( htmlEncode(item.email) ); }
             },
-            { "data": null, "title":"Level", "className": "align-middle text-left",
+            { "data": null, "title":"Level", "className": "align-middle text-start d-none d-md-table-cell",
               "render": function (item)
                 { return( Badge_Access_level ( item.access_level ) + " - " + Access_level_description[item.access_level].name ); }
             },
             { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
               "render": function (item)
-                { boutons = Bouton_actions_start ();
-                  if (item.access_level<localStorage.getItem("access_level") || item.user_uuid==TokenParsed.sub)
-                        { boutons += Bouton_actions_add ( "primary", "Editer l'utilisateur", "Redirect", "/user/"+item.user_uuid, "pen", null ); }
-                   else { boutons += Bouton_actions_add ( "primary", "Editer l'utilisateur", null, null, "pen", null ); }
-                  boutons += Bouton_actions_end ();
+                { var can_edit = item.access_level<localStorage.getItem("access_level");
+                  boutons = Bouton_deroulant_start();
+                  boutons += Bouton_deroulant_add ( "primary", "Editer l'utilisateur",
+                                                    (can_edit ? "Redirect" : null),
+                                                    (can_edit ? "/user/"+item.user_uuid : null),
+                                                    "pen" );
+                  boutons += Bouton_deroulant_end ();
                   return(boutons);
                 },
             }
           ],
          /*order: [ [0, "desc"] ],*/
-         /*responsive: true,*/
        }
      );
   }

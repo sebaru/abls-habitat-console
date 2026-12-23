@@ -1,0 +1,175 @@
+    <div class="container">
+
+<hr>
+
+<!----------------------------------------------------------------------------------------------------------------------------->
+
+       <div class="card m-1 shadow">
+         <div class="card-header"> <i class="fas fa-pen text-primary"></i> <label>Configuration</label> </div>
+         <div class="card-body">
+
+           <div class="row d-block  ms-auto mx-auto">
+               <div style="cursor:pointer" class="text-center mb-1"><img id="idDomainImage" src="" /></div>
+               <input type="file" class="d-none" id="idDomainInputFile">
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">My Permissions level</label>
+             <div class="col-8">
+               <div class="input-group">
+                 <div class="input-group-text"><i class="fas fa-star text-primary"></i></div>
+                 <span class='form-control' id="idDomainAccessLevel"></span>
+               </div>
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Domain Name</label>
+             <div class="col-8">
+               <input id="idDomainName" type="text" class="form-control" placeholder="Short name of domain">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Domain UUID</label>
+             <div class="col-8">
+               <input disabled id="idDomainUuid" type="text" class="form-control" placeholder="Domain UUID">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Domain Secret Key<br><small class="text-danger">Keep it secret</small></label>
+             <div class="col-8">
+               <input disabled id="idDomainSecret" type="password" class="form-control" placeholder="Domain's Secret Key">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Creation date</label>
+             <div class="col-8">
+               <input disabled id="idDomainDateCreate" type="text" class="form-control" placeholder="when the domain was created">
+             </div>
+           </div>
+
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Titre du synoptique principal</label>
+             <div class="col-8">
+               <input id="idDomainSynMainLibelle" type="text" class="form-control" placeholder="Titre du synoptique principal">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Notification aux utilisateurs</label>
+             <div class="col-8">
+               <input id="idDomainNotif" type="text" class="form-control" placeholder="Notification aux utilisateurs">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Avertissement aux utilisateurs</label>
+             <div class="col-8">
+               <input id="idDomainNotifWarning" type="text" class="form-control" placeholder="Avertissement aux utilisateurs">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">TechID de l'Audio principal<br><small class="text-danger">Need Agent restart</small>
+             </label>
+             <div class="col-8">
+               <input id="idDomainAudioTechID" type="text" class="form-control" placeholder="TechID du thread principal AUDIO">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">URL du repository</label>
+             <div class="col-8">
+               <input id="idDomainGitRepoURL" type="text" class="form-control" placeholder="(optional) Git Repo URL">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Token du repository</label>
+             <div class="col-8">
+               <input id="idDomainGitRepoToken" type="text" class="form-control" placeholder="Git Repo token">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Clef d'API Mistral.AI</label>
+             <div class="col-8">
+               <input id="idDomainMistralAPIKey" type="password" class="form-control" autocomplete="new-password" placeholder="Mistral API Key">
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Fournisseur IA</label>
+             <div class="col-8">
+               <select id="idDomainIAProvider" class="form-select">
+                 <option value="mistral">Mistral API</option>
+                 <option value="ollama">Ollama (serveur local)</option>
+               </select>
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Modèle IA</label>
+             <div class="col-8">
+               <input id="idDomainIAModel" type="text" class="form-control" maxlength="64" placeholder="Modèle par défaut du fournisseur">
+             </div>
+           </div>
+
+         </div>
+
+
+         <div class="card-footer d-flex">
+              <button id="idDomainChangeImageButton" type="button" class="btn btn-primary ms-auto">
+                <i class="fas fa-image"></i> Change Image
+              </button>
+
+              <button id="idDomainSaveButton" type="button" class="btn btn-success ms-1">
+                <i class="fas fa-save"></i> Save
+              </button>
+         </div>
+       </div>
+<!-- Encadré Danger Zone ------------------------------------------------------------------------------------------------------>
+       <div class="card m-1 border border-danger shadow">
+         <div class="card-header">
+           <a class="text-danger" data-bs-toggle="collapse" href="#idAdvancedOptions" role="button"><i class="fas fa-exclamation text-danger"></i> Danger Zone</a>
+         </div>
+         <div class="card-body collapse" id="idAdvancedOptions">
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">New Email Owner<br><small class="text-danger">Cannot be Undone</small></label>
+             <div class="col-8">
+               <div class="row g-2 align-items-center">
+                 <div class="col">
+                   <input id="idDomainNewOwnerEmail" type="text" class="form-control" placeholder="New Owner Email">
+                 </div>
+                 <div class="col-12 col-sm-auto">
+                   <button id="idDomainTransferButton" class="btn btn-danger w-100">Transfer</button>
+                 </div>
+               </div>
+             </div>
+           </div>
+
+           <div class="row mb-2 align-items-center">
+             <label class="col-4 col-form-label text-end">Delete Domain<br><small class="text-danger">Cannot be Undone</small></label>
+             <div class="col-8">
+               <div class="row g-2 align-items-center">
+                 <div class="col">
+                   <input id="idDomainDeleteText" type="text" class="form-control" placeholder="type 'ok to delete ' followed by domain_uuid">
+                 </div>
+                 <div class="col-12 col-sm-auto">
+                   <button id="idDomainDeleteButton" class="btn btn-danger w-100">
+                     <span id="idSpinnerDelete" class="spinner-border spinner-border-sm" style="display:none" role="status" aria-hidden="true"></span> Delete</button>
+                 </div>
+               </div>
+             </div>
+           </div>
+
+         </div>
+       </div>
+
+<!-- Container -->
+</div>

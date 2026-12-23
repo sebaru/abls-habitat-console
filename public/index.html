@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="fr" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <title>ABLS Console</title>
+
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="google" content="notranslate">
+        <meta name="robots" content="noindex, nofollow">
+        <link rel="icon" href="https://static.abls-habitat.fr/img/abls.svg">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha512-2bBQCjcnw658Lho4nlXJcc6WkV/UxpE/sAokbXPxQNGqmNdQrWqtw26Ns9kFF/yG792pKR1Sx8/Y1Lf1XN4GKA==" crossorigin="anonymous">
+        <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.13.11/css/jquery.dataTables.min.css" integrity="sha512-J+qxWdLKZf5LbZDYTOK8iKrPrMed/moMmgEu29yWK7pFCQyb8N11crttNxgoJQCUnpG3/QjSewYtcKleJ3eM7Q==" crossorigin="anonymous"/>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.21/codemirror.min.css" integrity="sha512-yAvYFCgl0jKssk1XXo079Ec7sVXfN3OIotWiUP7zTrHhcRxMgRnEFjYhesnBZSfYPkd3sX7BmVTaWQLXvITMnQ==" crossorigin="anonymous">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.21/theme/material.min.css" integrity="sha512-48ZLfje8Dc4eH3/lFWWqj0mfhUDqVpriJ5ICuCY0tO04a1jJzUZI2CS81EzlMo3LCRZMsX5q7644Xx0QgPVSgg==" crossorigin="anonymous">
+        <style>
+
+        :root {
+               --abls-navbar-height: 64px;
+               --abls-navbar-image-height: 48px;
+             }
+
+        body { padding-top: var(--abls-navbar-height);
+               padding-bottom: 40px;
+             }
+
+        .toast { transform: translateX(-50%); }
+
+        .navbar { background-color: rgba(30,28,56,0.8);
+                }
+        .navbar.fixed-top {
+          min-height: var(--abls-navbar-height);
+          padding-top: 0.25rem;
+          padding-bottom: 0.25rem;
+        }
+        .navbar .container-fluid {
+          min-height: calc(var(--abls-navbar-height) - 0.5rem);
+          align-items: center;
+        }
+        .navbar .nav-link,
+        .navbar .navbar-text {
+          padding-top: 0.25rem;
+          padding-bottom: 0.25rem;
+          line-height: 1.2;
+        }
+        .wtd-breadcrumb-shell {
+          min-height: 42px;
+        }
+        .wtd-shell-banner .alert {
+          margin-bottom: 0;
+          border-radius: 0.75rem;
+        }
+        .wtd-breadcrumb-shell .breadcrumb {
+          margin-bottom: 0;
+          background-color: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 0.75rem;
+          padding: 0.5rem 0.9rem;
+        }
+        .wtd-breadcrumb-shell .breadcrumb-item,
+        .wtd-breadcrumb-shell .breadcrumb-item.active,
+        .wtd-breadcrumb-shell .breadcrumb-item + .breadcrumb-item::before {
+          color: rgba(255,255,255,0.72);
+        }
+        .wtd-breadcrumb-shell .breadcrumb-item a {
+          color: #7fd0d4;
+          text-decoration: none;
+        }
+        .wtd-breadcrumb-shell .breadcrumb-item a:hover {
+          color: #a8edf0;
+          text-decoration: underline;
+        }
+        .wtd-breadcrumb-shell .breadcrumb-item.active .breadcrumb-last {
+          font-size: 1.12em;
+          font-weight: inherit;
+        }
+        .nav-link:hover { /*color: white !important; attention, cible aussi les nav-tabs */
+                          background-color: #48BBC0;
+                        }
+        input:focus { outline: 0 0 0 0  !important;
+                      box-shadow: 0 0 0 0 !important;
+                    }
+
+        .courbe-dashboard { height: 300px; }
+        .wtd-menu
+          { border-radius: 20%;
+            width: auto;
+            max-width: var(--abls-navbar-image-height);
+            height: var(--abls-navbar-image-height);
+            max-height: var(--abls-navbar-image-height);
+            object-fit: cover;
+            cursor: pointer;
+          }
+        .navbar .wtd-user-avatar
+          { width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 50%;
+            background-color: rgba(255,255,255,0.15);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            text-decoration: none;
+          }
+        .navbar .wtd-user-avatar:focus-visible
+          { outline: 2px solid #fff;
+            outline-offset: 2px;
+          }
+        .wtd-synoptique-preview { height: 80px; }
+        .wtd-img-bit-interne { width: 40px; }
+        .wtd-img-card { object-fit: contain; max-height: 196px; max-width: 196px; padding: 10px; }
+        .wtd-darker-on-hover:hover { filter: brightness(80%); transition: 0.5s; }
+      </style>
+
+    </head>
+
+    <body class="d-none">
+
+<div class="position-fixed" style="top: 3rem; left: 50%; z-index:9999">
+  <div id="idToastStatusOK" data-bs-delay="3000" class="toast hide bg-primary" role="status">
+   <div class="toast-header">
+     <strong class="me-auto"> Résultat de la commande</strong>
+     <button type="button" class="ms-2 mb-1 btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+   </div>
+   <div class="toast-body text-light">
+     <i class="fas fa-check-circle"></i> <span id="idToastStatusOKLabel">Succès !</span>
+   </div>
+  </div>
+</div>
+
+<div id="idModalInfo" class="modal fade" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-info">
+        <h5 class="modal-title"><i class="fas fa-info-circle"></i>Information</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="idModalInfoDetail">Une information est disponible</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="idModalDel" class="modal fade" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content ">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="fas fa-trash"></i> <span id="idModalDelTitre"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="idModalDelMessage"></p>
+       <hr>
+        <strong id="idModalDelDetails"></strong>
+        <div id="idModalDelOptions" class="mt-3 d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times"></i> Annuler</button>
+        <button id="idModalDelValider" type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fas fa-trash"></i> Valider</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!------------------------------------------------- Modal Map ----------------------------------------------------------------->
+<div id="idMODALMap" class="modal fade" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content ">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title"><i class="fas fa-pen"></i> <span id="idMODALMapTitre"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+        </button>
+      </div>
+      <div class="modal-body">
+
+       <div class="col ">
+          <div class="input-group mb-1">
+           <label class="col-5 col-sm-4 col-form-label text-end">Rechercher une Target</label>
+           <input id="idMODALMapRechercherTechID" type="text" class="col-7 form-control" placeholder="Rechercher un Tech_id">
+          </div>
+       </div>
+
+       <div class="col ">
+          <div class="input-group mb-1">
+           <label class="col-5 col-sm-4 col-form-label text-end">Target TechID</label>
+           <select id="idMODALMapSelectTechID" required class="col-7 form-select border-info"></select>
+          </div>
+       </div>
+
+       <div class="col ">
+          <div class="input-group mb-1">
+           <label class="col-5 col-sm-4 col-form-label text-end">Target Acronyme</label>
+           <select id="idMODALMapSelectAcronyme" required class="col-7 form-select border-info"></select>
+          </div>
+       </div>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times"></i> Annuler</button>
+        <button id="idMODALMapValider" type="button" class="btn btn-primary"><i class="fas fa-save"></i> Valider</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!----------------------------------------------------------------------------------------------------------------------------->
+<header>
+ <nav class="navbar navbar-dark navbar-expand-lg fixed-top shadow">
+ <div class="container-fluid">
+
+  <ul class="navbar-nav">
+    <a class="nav-item" href="#">
+      <img id ="idNavImgTopSyn" src="" alt=""
+           class="wtd-menu" data-bs-toggle='tooltip' data-bs-placement='bottom' title="Aller à l'accueil">
+    </a>
+  </ul>
+
+  <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-toggled" aria-controls="navbar-toggled" aria-expanded="false" aria-label="Toggle navigation">
+    <span class="navbar-toggler-icon"></span>
+  </button>
+
+  <div class="collapse navbar-collapse" id="navbar-toggled">
+    <ul class="navbar-nav me-auto">
+
+      <li class="nav-item dropdown">
+        <a class="nav-link rounded dropdown-toggle" href="#" id="navbarDOMAINE" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-globe text-primary"></i> <span id="idNavDomainName">Domaine</span>
+        </a>
+        <div class="dropdown-menu" aria-labelledby="navbarDOMAINE">
+          <a class="dropdown-item" href="/dashboard"> <i class="fas fa-tachometer-alt text-primary"></i> Dashboard</a>
+          <a class="dropdown-item" href="/agents/server"><i class="fas fa-server text-primary"></i> <span>Serveurs</span></a>
+          <a class="dropdown-item" href="/agents"><i class="fas fa-microchip text-primary"></i> <span>Agents</span></a>
+          <a class="dropdown-item" href="/archive"><i class="fas fa-database text-secondary"></i> <span>Archivage</span></a>
+          <a class="dropdown-item" href="/domain/me"> <i class="fas fa-wrench text-primary"></i> Configurer</a>
+          <a class="dropdown-item" href="/domain_maintenance"> <i class="fas fa-wrench text-warning"></i> Maintenance</a>
+          <a class="dropdown-item" href="/domains"> <i class="fas fa-globe text-primary"></i> Changer</a>
+        </div>
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="nav-link rounded dropdown-toggle" href="#" id="navbarSYNOPTIQUE" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-image text-primary"></i> Synoptiques
+        </a>
+        <div class="dropdown-menu" aria-labelledby="navbarSYNOPTIQUE">
+          <a class="dropdown-item" href="/synoptiques"> <i class="fas fa-image text-primary"></i> <span>Liste</span> </a>
+          <a class="dropdown-item" href="/synoptique/HOME"> <i class="fas fa-th text-warning"></i> <span>Réorganiser</span> </a>
+          <a class="dropdown-item" href="/tableau"> <i class="fas fa-chart-line text-secondary"></i> <span>Tableaux</span> </a>
+          <a class="dropdown-item" href="/syn_cameras"> <i class="fas fa-video text-info"></i> <span>Caméras</span> </a>
+        </div>
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="nav-link rounded dropdown-toggle" href="#" id="navbarDLS" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-coffee text-primary"></i> D.L.S
+        </a>
+        <div class="dropdown-menu" aria-labelledby="navbarDLS">
+          <a class="dropdown-item" href="/dls"> <i class="fas fa-code text-primary"></i> <span>Modules D.L.S</span> </a>
+          <a class="dropdown-item" href="/messages"> <i class="fas fa-book text-primary"></i> <span>Messages</span> </a>
+          <a class="dropdown-item" href="/mnemos"> <i class="fas fa-book text-success"></i> <span>Bits internes</span> </a>
+          <hr>
+          <a class="dropdown-item" href="/dls/packages"> <i class="fas fa-code text-secondary"></i> <span>Packages</span> </a>
+          <a class="dropdown-item" href="/search"> <i class="fas fa-search text-primary"></i> <span>Dictionnaire</span> </a>
+        </div>
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="nav-link rounded dropdown-toggle" href="#" id="navbarCONFIG" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-wrench text-primary"></i> Configuration
+        </a>
+        <div class="dropdown-menu" aria-labelledby="navbarCONFIG">
+          <a class="dropdown-item" href="/agent/add"><i class="fas fa-link text-primary"></i> <span>Ajouter un agent</span></a>
+          <a class="dropdown-item" href="/audio/zones"> <i class="fas fa-play text-primary"></i> <span>Zones de diffusion</span> </a>
+          <a class="dropdown-item" href="/cameras"> <i class="fas fa-video text-primary"></i> <span>Caméras</span> </a>
+        </div>
+      </li>
+
+    </ul>
+
+    <ul class="navbar-nav">
+
+      <li class="nav-item d-flex align-items-center">
+        <span id="idMqttStatus" class="badge text-bg-secondary d-none" role="status" aria-live="polite"></span>
+      </li>
+
+      <div class="mt-1 spinner-border text-primary ClassLoadingSpinner" style="display:none" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+
+      <button type="button" class="nav-link rounded align-self-lg-center" data-bs-toggle="offcanvas" data-bs-target="#idAssistantPanel"
+              aria-controls="idAssistantPanel"><i class="fas fa-wand-magic-sparkles text-primary"></i> <span>Assistant</span></button>
+
+      <a href="#" id="idHrefVueCliente" class="nav-link rounded align-self-lg-center" target="_blank"><i class="fas fa-home text-primary"></i> <span> Vue Cliente</span></a>
+
+      <li class="nav-item dropdown">
+        <div id="navbarUSERTooltip" class="d-inline-block">
+          <button type="button" class="nav-link wtd-user-avatar ms-2" id="navbarUSER"
+                  data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Compte utilisateur">
+            <span id="idUsername">-</span>
+          </button>
+
+          <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarUSER">
+            <a class="dropdown-item" href="#" id="idHrefProfil"><i class="fas fa-user text-info"></i> Mon Profil</a>
+            <a class="dropdown-item" href="#" id="idHrefAccount"><i class="fas fa-user text-info"></i> Mon Compte</a>
+            <a class="dropdown-item" href="/user/invite"><i class="fas fa-user-friends text-info"></i> Inviter</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="/users"><i class="fas fa-users-cog text-info"></i> <span>Utilisateurs</span></a>
+            <a class="dropdown-item" href="/log"><i class="fas fa-clipboard-list text-warning"></i> <span>Audit Log</span></a>
+            <a class="dropdown-item d-none" href="/api_status" id="idHrefApiStatus"><i class="fas fa-heartbeat text-success"></i> <span>Statut API</span></a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="#" onclick="Logout()"><i class="fas fa-sign-out-alt text-danger"></i> <span>Sortir</span> </a>
+          </div>
+        </div>
+      </li>
+    </ul>
+
+  </div>
+ </div>
+ </nav>
+
+</header>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="idAssistantPanel" aria-labelledby="idAssistantTitle"
+     data-bs-scroll="true" data-bs-backdrop="false" style="--bs-offcanvas-width: min(460px, 100vw)">
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title" id="idAssistantTitle">Assistant</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column gap-2">
+    <div id="idAssistantNotice" class="alert alert-warning py-2 small mb-0"></div>
+    <div id="idAssistantQuick" class="d-flex flex-wrap gap-1 d-none" role="group" aria-label="Demandes rapides"></div>
+    <div id="idAssistantConversation" class="border rounded p-2 flex-grow-1 overflow-auto" aria-live="polite"></div>
+    <label class="visually-hidden" for="idAssistantPrompt">Message</label>
+    <textarea id="idAssistantPrompt" class="form-control" rows="3" maxlength="8192"></textarea>
+    <div class="d-flex justify-content-between align-items-center">
+      <span class="small text-body-secondary">Ctrl+Entrée pour envoyer</span>
+      <button id="idAssistantSend" type="button" class="btn btn-primary" onclick="Assistant_click_send()"><i class="fas fa-paper-plane"></i> Envoyer</button>
+    </div>
+  </div>
+</div>
+<div id="idDomainNotificationWarning" class='alert alert-warning m-1' style="display:none" role="status"></div>
+<div id="idDomainNotification" class='alert alert-info m-1' style="display:none" role="status"></div>
+
+<div id="idBreadcrumbShell" class="container-fluid px-3 px-lg-4 py-2 wtd-breadcrumb-shell d-none">
+  <div class="d-flex align-items-center gap-2">
+    <nav aria-label="breadcrumb" class="flex-grow-1">
+      <ol id="idBreadcrumbList" class="breadcrumb shadow-sm"></ol>
+    </nav>
+    <div id="idBreadcrumbHelp" class="flex-shrink-0"></div>
+  </div>
+</div>
+
+<div id="idShellError" class="container-fluid px-3 px-lg-4 pb-2 wtd-shell-banner d-none">
+  <div class="alert alert-danger alert-dismissible fade show shadow-sm pb-2" role="alert">
+    <i class="fas fa-exclamation-triangle me-2"></i>
+    <span id="idShellErrorText"></span>
+    <button type="button" class="btn-close" aria-label="Close" onclick="Hide_shell_error()"></button>
+    <div class="progress mt-2" style="height:3px; background:rgba(255,255,255,0.25); border-radius:2px;">
+      <div id="idShellErrorProgress" class="progress-bar" style="width:100%; background:rgba(255,255,255,0.7);" role="progressbar"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Zone de contenu de la page (remplacée par le routeur à chaque navigation) -->
+<div id="app"></div>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="row justifiy-content-end mt-2 fixed-bottom p-1">
+  <div class="col-auto ms-auto">
+    <small>
+      <span class="ms-auto text-secondary" id="idAblsApiFooter"></span>
+      <span class="text-secondary"> © </span>
+      <a href="https://docs.abls-habitat.fr/" target="_blank">Abls-Habitat.fr</a>
+    </small>
+  </div>
+  </div>
+</footer>
+
+    <!-- keycloak-js 26+ ne fournit plus de build UMD (dist/) -->
+    <script src="https://cdn.jsdelivr.net/npm/keycloak-js@25.0.6/dist/keycloak.min.js" integrity="sha512-OP1/QT/AEcbYVCq2AfX+i5tcyR8z7sUPHsdpNLcGDk1EAmcTY4Nxg+4LEBJnfJvQg6zwXQLx2mXOjRMnKFivEg==" crossorigin="anonymous" type="text/javascript"></script>
+    <script src="/js/config.js" type="text/javascript"></script>
+    <script src="/js/common_tech.js" type="text/javascript"></script>
+    <script src="/js/common.js" type="text/javascript"></script>
+    <script src="https://kit.fontawesome.com/1ca1f7ba56.js" crossorigin="anonymous"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js" integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g==" crossorigin="anonymous" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.8/js/bootstrap.bundle.min.js" integrity="sha512-HvOjJrdwNpDbkGJIG2ZNqDlVqMo77qbs4Me4cah0HoDrfhrbA+8SBlZn1KrvAQw7cILLPFJvdwIgphzQmMm+Pw==" crossorigin="anonymous" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.21/codemirror.min.js" integrity="sha512-2GhuAIxcoXqN+nBSa8DZSpChVQNliC1wHHgTE6BEkISu+0+3ywUEF5RJrmWyD67Kxm6XjJkULfpU8hdzLMuFhA==" crossorigin="anonymous" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.21/addon/mode/simple.min.js" integrity="sha512-i1toF/OFk1KPa0r6UG11LnT7Vkm/70o6fqhCBzUsLRPylKq5xxEhnB6Ct43/dtf2ZSgQl1OAoPBU7L3+JiRH3Q==" crossorigin="anonymous" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/svg.js/3.2.8/svg.min.js" integrity="sha512-RTCg7IYcfrgDIk+0xaABXSTdDL1BJ+0QWFmIJYl5b6r4GoLT6U4lFAIZVTbCDga8fTOgIhQBQ6sY+WTrgCllqA==" crossorigin="anonymous" type="text/javascript"></script>
+
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha512-WoViKhKD4qI2WruSZqv9+kvM4WfFhUMQCLN4QlDTt5aU56fLQy2gYoxWIqlEnXqJy/+Ac5q/hk1oWfqnMDhwMA==" crossorigin="anonymous"></script>
+    <script type="text/javascript" src="https://cdn.datatables.net/1.13.11/js/jquery.dataTables.min.js" integrity="sha512-ME09OuJ7vAiiGniL5afkFsLIAovIAVKJ54KdAAjGJc/1bO1xQHOHKd4iXRBNy08Q7G6O9ZJnNrDlDTZyJHkmXw==" crossorigin="anonymous"></script>
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.16.1/mqtt.min.js" integrity="sha512-tWyEZV/DJDfsub7Q2/oHQVvsIg8mI4qglnTcLQph6w4aZkNuk8a6Tnnl1PUHIhASgFg9oNLoXIqKevQ8jyRYuw==" crossorigin="anonymous"></script>
+    <script src="/js/common_mqtt.js" type="text/javascript"></script>
+    <script src="/js/trame.js" type="text/javascript"></script>
+    <script src="/js/agents_common.js" type="text/javascript"></script>
+    <script src="/js/assistant.js" type="text/javascript"></script>
+
+    <!-- Routeur SPA — doit être chargé en dernier -->
+    <script src="/js/router.js" type="text/javascript"></script>
+
+  </body>
+</html>

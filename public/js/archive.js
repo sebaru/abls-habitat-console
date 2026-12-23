@@ -60,20 +60,19 @@
             columns:
              [ { "data": "partname", "title":"Partition", "className": "align-middle text-center" },
                { "data": "nbr_archives", "title":"Nbr archives", "className": "align-middle text-center" },
-               { "data": "size", "title":"Taille (Mb)", "className": "align-middle text-center" },
-               { "data": "fragmentation", "title":"Fragmentation (%)", "className": "align-middle text-center" },
+               { "data": "size", "title":"Taille (Mb)", "className": "align-middle text-center d-none d-md-table-cell" },
+               { "data": "fragmentation", "title":"Fragmentation (%)", "className": "align-middle text-center d-none d-lg-table-cell" },
                { "data": null, "title":"Actions", "orderable": false, "className": "align-middle text-center",
                  "render": function (item)
-                   { boutons = Bouton_actions_start ();
-                     /*boutons += Bouton_actions_add ( "warning", "Refroidir", "ARCHIVE_Move_to_cold", "rowId-"+rowid, "freeze", null );*/
-                     if (item.size>100 && item.fragmentation>=5) boutons += Bouton_actions_add ( "primary", "Rebuild", "Archive_Rebuild_Hot", "rowId-"+item.partname, "database", null );
-                     boutons += Bouton_actions_end ();
+                   { if (!(item.size>100 && item.fragmentation>=5)) return("");
+                     boutons = Bouton_deroulant_start();
+                     boutons += Bouton_deroulant_add ( "primary", "Rebuild", "Archive_Rebuild_Hot", "rowId-"+item.partname, "database" );
+                     boutons += Bouton_deroulant_end ();
                      return(boutons);
                    },
                }
              ],
             /*order: [ [0, "desc"] ],*/
-            /*responsive: true,*/
           }
         );
      });
@@ -89,22 +88,21 @@
             columns:
              [ { "data": "tablename", "title":"Table", "className": "align-middle text-center" },
                { "data": "nbr_archives", "title":"Nbr archives", "className": "align-middle text-center" },
-               { "data": "size", "title":"Taille (Mb)", "className": "align-middle text-center" },
+               { "data": "size", "title":"Taille (Mb)", "className": "align-middle text-center d-none d-md-table-cell" },
                { "data": null, "title":"Actions", "orderable": false, "className": "align-middle text-center",
                  "render": function (item)
-                   { boutons = Bouton_actions_start ();
-                     boutons += Bouton_actions_add ( "danger", "Supprimer les archives", "Show_Modal_Archive_Del_Cold", "rowId-"+item.tablename, "trash", null );
-                     boutons += Bouton_actions_end ();
+                   { boutons = Bouton_deroulant_start();
+                     boutons += Bouton_deroulant_add ( "danger", "Supprimer les archives", "Show_Modal_Archive_Del_Cold", "rowId-"+item.tablename, "trash" );
+                     boutons += Bouton_deroulant_end ();
                      return(boutons);
                    },
                }
              ],
             /*order: [ [0, "desc"] ],*/
-            /*responsive: true,*/
           }
         );
      });
-    Charger_une_courbe ( "idCourbeArchMaxFrag",  "SYS", "ARCH_MAX_FRAG", "BY_DAY", "MAX" );
-    Charger_une_courbe ( "idCourbeArchNbHotArchives", "SYS", "NBR_HOT_ARCHIVES", "BY_DAY", "MAX" );
-    Charger_une_courbe ( "idCourbeArchNbColdArchives", "SYS", "NBR_COLD_ARCHIVES", "BY_DAY", "MAX" );
+    Charger_une_courbe ( "idCourbeArchMaxFrag",  "SYS", "ARCH_MAX_FRAG", "BY_DAY_ON_2_MONTHS", "MAX" );
+    Charger_une_courbe ( "idCourbeArchNbHotArchives", "SYS", "NBR_HOT_ARCHIVES", "BY_DAY_ON_2_MONTHS", "MAX" );
+    Charger_une_courbe ( "idCourbeArchNbColdArchives", "SYS", "NBR_COLD_ARCHIVES", "BY_DAY_ON_2_MONTHS", "MAX" );
   }

@@ -16,22 +16,19 @@
     if (Tech_id == null) Redirect ("/dls");
 
     $('#idDlsParamTitle').text(Tech_id);
+    Set_page_context ( "Paramètres du D.L.S " + Tech_id );
 
     $('#idTableDlsParams').DataTable(
        { pageLength : 25,
          fixedHeader: true,
          ajax: { url : $ABLS_API+"/dls/params", type : "GET", dataSrc: "params", contentType: "application/json",
                  data: { tech_id: Tech_id },
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              }
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
                },
          rowId: "dls_param_id",
          columns:
           [ { "data": "acronyme", "title":"Acronyme", "className": "align-middle text-center " },
-            { "data": "libelle", "title":"Libellé", "className": "align-middle text-center " },
+            { "data": "libelle", "title":"Libellé", "className": "align-middle text-center d-none d-md-table-cell " },
             { "data": null, "title":"Valeur", "className": "align-middle ",
               "render": function (item)
                 { return( Input ( "text", "idDlsParamValeur_"+item.dls_param_id,
@@ -43,7 +40,6 @@
             },
           ],
          /*order: [ [0, "desc"] ],*/
-         responsive: true,
        }
      );
   }

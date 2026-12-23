@@ -4,7 +4,7 @@
   {
     if ($("#idDomainDeleteText").val() != "ok to delete "+domain_uuid )
      { $("#idDomainDeleteText").addClass("border border-danger shadow");
-       Show_toast_ko ( "Clé de protection invalide. Controlez le champ de suppression." );
+       Show_shell_error ( "Clé de protection invalide. Controlez le champ de suppression." );
        $("#idDomainDeleteText").val("");
        return;
      }
@@ -47,24 +47,27 @@
           Show_toast_ok ( "Image modifiée." );
         }, null );
      };
-   reader.onerror = function (error) { Show_toast_ko ( "Erreur : " + error ); };
+   reader.onerror = function (error) { Show_shell_error ( "Erreur : " + error ); };
   }
 /************************************ Envoi les infos de modifications synoptique *********************************************/
  function Domain_Save ( domain_uuid )
   { var json_request =
        { domain_uuid   : domain_uuid,
          domain_name   : $("#idDomainName").val(),
-         notif         : $("#idDomainNotif").val(),
+         notif_info    : $("#idDomainNotif").val(),
+         notif_warning : $("#idDomainNotifWarning").val(),
          audio_tech_id : $("#idDomainAudioTechID").val(),
          git_repo_url  : $("#idDomainGitRepoURL").val(),
          git_repo_token: $("#idDomainGitRepoToken").val(),
          mistral_api_key: $("#idDomainMistralAPIKey").val(),
-         debug_dls     : ($("#idDomainDebugDls").val()==1 ? true : false),
+         ia_provider   : $("#idDomainIAProvider").val(),
+         ia_model      : $("#idDomainIAModel").val(),
          syn_main_libelle: $("#idDomainSynMainLibelle").val(),
        };
 
     Send_to_API ( "POST", "/domain/set", json_request, function(Response)
      { Load_page();
+       if (typeof AssistantProvider != "undefined") AssistantProvider = null;      /* Recharge le fournisseur IA affiché */
        Show_toast_ok ( "Modifications sauvegardées." );
      }, null );
 
@@ -105,12 +108,14 @@
        $("#idDomainDeleteButton")     .off("click").click( function () { Domain_Delete( vars[2] ); } )
                                       .prop("disabled", (Response.access_level < 9) );
        $("#idDomainDeleteText")       .prop("disabled", (Response.access_level < 9) );
-       $("#idDomainDebugDls").replaceWith ( Select ( "idDomainDebugDls", null,
-                                            [ { valeur: "1", texte: "Oui" }, { valeur: "0", texte: "Non" } ], Response.debug_dls ) );
-       $("#idDomainNotif").val( Response.notif );
+       $("#idDomainNotif").val( Response.notif_info );
+       $("#idDomainNotifWarning").val( Response.notif_warning );
        $("#idDomainGitRepoURL").val( Response.git_repo_url );
        $("#idDomainGitRepoToken").val( "" );
        $("#idDomainMistralAPIKey").val( "" );
+      $("#idDomainMistralAPIKey").attr( "placeholder", Response.has_mistral_api_key ? "Clé enregistrée, laisser vide pour la conserver" : "Mistral API Key" );
+      $("#idDomainIAProvider").val( Response.ia_provider || "mistral" );
+      $("#idDomainIAModel").val( Response.ia_model || "" );
        $("#idDomainAudioTechID").val( Response.audio_tech_id );
        $("#idDomainSynMainLibelle").val( Response.syn_main_libelle );
 

@@ -1,150 +1,280 @@
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Refresh ( )
-  { $('#idTableAGENT').DataTable().ajax.reload(null, false); }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Reset_Valider ( selection )
-  { var json_request = { agent_uuid: selection.agent_uuid };
-    Send_to_API ( 'POST', "/agent/reset", json_request, function ()
-     { Show_toast_ok ( "Attendez 10 secondes" );
-       /*setTimeout ( function () { AGENT_Refresh (); }, 10000 );*/
-     }, null );
+/* agents.js
+ * Liste globale des agents, filtrable par classe, serveur et état (synchronisés avec l'URL).
+ */
+ var AGENT_filters = { classe: "", serveur: "", etat: "" };
+ var AGENT_latest_versions = {};
+ var AGENT_live_states = {};
+ var AGENT_version_collator = new Intl.Collator ( undefined, { numeric: true, sensitivity: "base" } );
+
+ function AGENT_version_compare ( a, b )
+  { var normalize = function (version)
+     { var parts = String(version || "").replace(/^\d+:/, "").replace(/^v/i, "")
+                           .replace(/-\d+(?:\.\d+)*$/, "").split(".");
+       while (parts.length > 1 && /^0+$/.test(parts[parts.length - 1])) parts.pop();
+       return( parts.join(".") );
+     };
+    return( AGENT_version_collator.compare ( normalize(a), normalize(b) ) );
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Reset ( id  )
-  { selection = $('#idTableAGENT').DataTable().row("#"+id).data();
-    Show_modal_del ( "Restarter l'agent "+selection.agent_hostname,
-                     "Etes-vous sûr de vouloir relancer cet agent ?",
-                     selection.agent_hostname + " - "+selection.description,
-                     function () { AGENT_Reset_Valider( selection ) } ) ;
+
+ function AGENT_upgrade_available ( item )
+  { var latest = AGENT_latest_versions["abls-agent-"+item.agent_classe];
+    return( !!latest && !!item.version && AGENT_version_compare ( latest, item.version ) > 0 );
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Set_master_Valider ( selection )
-  { var json_request = { agent_uuid: selection.agent_uuid };
-    Send_to_API ( 'POST', "/agent/set_master", json_request, function ()
-     { Show_toast_ok ( "Attendez 10 secondes" );
-       /*setTimeout ( function () { AGENT_Refresh (); }, 10000 );*/
-     }, null );
+
+ function AGENT_load_inventory ()
+  { /* fetch plutôt que $.ajax : $.ajaxSetup ajoute le jeton Authorization, refusé en CORS et à ne pas envoyer à pkgs */
+    fetch ( "https://pkgs.abls-habitat.fr/inventory.json", { credentials: "omit" } )
+     .then ( function (r) { if (!r.ok) throw new Error("HTTP "+r.status); return( r.json() ); } )
+     .then ( function (json)
+      { var latest = {};
+        (json.packages || []).forEach ( function (pkg)
+         { if (!pkg.name || !pkg.version) return;
+           if (!latest[pkg.name] || AGENT_version_compare ( pkg.version, latest[pkg.name] ) > 0)
+            latest[pkg.name] = pkg.version;
+         });
+        AGENT_latest_versions = latest;
+        if ($.fn.dataTable.isDataTable('#idTableAGENT'))
+         $('#idTableAGENT').DataTable().rows().invalidate().draw(false);
+      })
+     .catch ( function (error)
+      { console.error ( "Impossible de charger l'inventaire des paquets ABLS", error ); });
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Set_master ( id  )
-  { selection = $('#idTableAGENT').DataTable().row("#"+id).data();
-    Show_modal_del ( "Promouvoir l'agent "+selection.agent_hostname+" comme master ?",
-                     "Etes-vous sûr de vouloir promouvoir ce agent en tant que master ?",
-                     selection.agent_hostname + " - "+selection.description,
-                     function () { AGENT_Set_master_Valider( selection ) } ) ;
+
+/********************************************* Etat synthétique d'un agent ***************************************************/
+ function AGENT_etat ( item )
+  { if (!item.enable) return("DISABLED");
+    return ( AGENT_is_alive(item) ? "UP" : "DOWN" );
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Upgrade_Valider ( selection )
-  { var json_request = { agent_uuid: selection.agent_uuid };
-    Send_to_API ( 'POST', "/agent/upgrade", json_request, function ()
-     { Show_toast_ok ( "Attendez le download et le redémarrage" );
-     }, null );
+/********************************************* Filtres <-> URL ****************************************************************/
+ function AGENT_filters_to_url ()
+  { var params = new URLSearchParams();
+    if (AGENT_filters.classe)  params.set ( "classe",  AGENT_filters.classe );
+    if (AGENT_filters.serveur) params.set ( "serveur", AGENT_filters.serveur );
+    if (AGENT_filters.etat)    params.set ( "etat",    AGENT_filters.etat );
+    var url = "/agents" + (params.toString() ? "?"+params.toString() : "");
+    history.replaceState ( { path: url }, '', url );
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Upgrade ( id  )
-  { selection = $('#idTableAGENT').DataTable().row("#"+id).data();
-    Show_modal_del ( "Upgrader l'agent "+selection.agent_hostname,
-                     "Etes-vous sûr de vouloir upgrader cet agent ?",
-                     selection.agent_hostname + " - "+selection.description,
-                     function () { AGENT_Upgrade_Valider( selection ) } ) ;
+
+ function AGENT_filters_apply ()
+  { var table = $('#idTableAGENT').DataTable();
+    var regex = function (value) { return ( value ? "^"+$.fn.dataTable.util.escapeRegex(value)+"$" : "" ); };
+    table.column(0).search ( regex(AGENT_filters.serveur), true, false );
+    table.column(2).search ( regex(AGENT_filters.classe),  true, false );
+    table.column(4).search ( regex(AGENT_filters.etat),    true, false );
+    table.draw();
   }
-/******************************************* Upgrade tous les slaves **********************************************************/
- function AGENT_Update_All_Slaves ( )
-  { selection = $('#idTableAGENT').DataTable().rows().data().toArray()
-                .filter ( agent => agent.is_master === false )
-                .map ( agent => ( { agent_hostname: agent.agent_hostname, agent_uuid: agent.agent_uuid }) );
-    console.log(selection);
-    Show_modal_del ( "Upgrader les slaves",
-                     "Etes-vous sûr de vouloir upgrader les slaves suivants ?",
-                     selection.map ( agent => agent.agent_hostname ).toString(),
-                     function ()
-                      { selection.forEach ( (agent, index ) => { AGENT_Upgrade_Valider( agent ); } ); } ) ;
+
+ function AGENT_filters_changed ()
+  { AGENT_filters.classe  = $('#idAgentsFilterClasse').val();
+    AGENT_filters.serveur = $('#idAgentsFilterServeur').val();
+    AGENT_filters.etat    = $('#idAgentsFilterEtat').val();
+    AGENT_filters_to_url();
+    AGENT_filters_apply();
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Delete_Valider ( selection )
-  { var json_request = { agent_uuid: selection.agent_uuid };
-    Send_to_API ( 'DELETE', "/agent/delete", json_request, function ()
-     { Show_toast_ok ( "Agent supprimé" );
-     }, null );
+
+/* Remplit les filtres classe/serveur avec compteurs, à partir des données reçues */
+ function AGENT_filters_populate ( agents )
+  { var classes = {}, serveurs = {};
+    agents.forEach ( function (item)
+     { classes[item.agent_classe]     = (classes[item.agent_classe] || 0) + 1;
+       serveurs[item.server_hostname] = (serveurs[item.server_hostname] || 0) + 1;
+     });
+    if (AGENT_filters.classe && !classes[AGENT_filters.classe])     classes[AGENT_filters.classe] = 0;
+    if (AGENT_filters.serveur && !serveurs[AGENT_filters.serveur]) serveurs[AGENT_filters.serveur] = 0;
+
+    var html = "<option value=''>Toutes ("+agents.length+")</option>";
+    Object.keys(classes).sort().forEach ( function (classe)
+     { var label = (classe === "server" ? "Serveurs" : AGENT_class(classe).label);
+       html += "<option value='"+htmlEncode(classe)+"'>"+htmlEncode(label)+" ("+classes[classe]+")</option>";
+     });
+    $('#idAgentsFilterClasse').html(html).val(AGENT_filters.classe);
+
+    html = "<option value=''>Tous</option>";
+    Object.keys(serveurs).sort().forEach ( function (serveur)
+     { html += "<option value='"+htmlEncode(serveur)+"'>"+htmlEncode(serveur)+" ("+serveurs[serveur]+")</option>"; });
+    $('#idAgentsFilterServeur').html(html).val(AGENT_filters.serveur);
   }
-/************************************ Envoi les infos de modifications synoptique *********************************************/
- function AGENT_Delete ( id  )
-  { selection = $('#idTableAGENT').DataTable().row("#"+id).data();
-    Show_modal_del ( "Supprimer l'agent "+selection.agent_hostname,
-                     "Etes-vous sûr de vouloir supprimer cet agent ?",
-                     selection.agent_hostname + " - "+selection.description,
-                     function () { AGENT_Delete_Valider( selection ) } ) ;
+/********************************************* Refresh de la table agents *****************************************************/
+ function AGENT_refresh ()
+  { if (typeof $ === "undefined" || !$.fn || !$.fn.dataTable) return;
+    if (!$.fn.dataTable.isDataTable('#idTableAGENT')) return;
+    $('#idTableAGENT').DataTable().ajax.reload(null, false);
+  }
+
+ function AGENT_list_on_live ( type, msg )
+  { if (type === "RECONNECT") { AGENT_refresh(); return; }
+    if (typeof $ === "undefined" || !$.fn.dataTable ||
+        !$.fn.dataTable.isDataTable('#idTableAGENT')) return;
+    var table = $('#idTableAGENT').DataTable();
+    if (type === "STATUS")
+     { if (!msg || !msg.agent_tech_id) return;
+       var rows = table.rows ( function (index, data) { return(data.agent_tech_id === msg.agent_tech_id); } );
+       if (!rows.count()) return;
+       rows.every ( function ()
+        { var item = this.data();
+          AGENT_live_apply(item);
+          this.data(item);
+          AGENT_live_states[item.agent_tech_id] = AGENT_etat(item);
+        });
+       table.draw(false);
+       return;
+     }
+    if (type !== "TICK") return;
+    var changed = false;
+    table.rows().every ( function ()
+     { var item = this.data();
+       AGENT_live_apply(item);
+       var state = AGENT_etat(item);
+       if (AGENT_live_states[item.agent_tech_id] !== state)
+        { AGENT_live_states[item.agent_tech_id] = state;
+          this.invalidate();
+          changed = true;
+        }
+     });
+    if (changed) table.draw(false);
+  }
+/********************************************* Lien vers la page d'un agent ***************************************************/
+ function AGENT_link ( item, texte, tooltip )
+  { if (item.agent_classe === "server")
+     { return( Lien ( "/agents/server/"+encodeURIComponent(item.server_uuid || ""), "Voir le détail du serveur", texte ) ); }
+    return( Lien ( AGENT_url ( item.agent_classe, item.agent_tech_id ), tooltip, texte ) );
   }
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
-  { $('#idTableAGENT').DataTable(
+  { Assistant_set_context ( AGENT_Assistant_context () );
+    var legacy = window.location.pathname.match(/^\/agents\/([^/]+)$/);         /* Ancienne URL /agents/{classe} */
+    var params = new URLSearchParams(window.location.search);
+    AGENT_filters.classe  = (legacy ? decodeURIComponent(legacy[1]) : (params.get("classe") || ""));
+    AGENT_filters.serveur = params.get("serveur") || "";
+    AGENT_filters.etat    = params.get("etat") || "";
+    if (legacy) AGENT_filters_to_url();
+    $('#idAgentsFilterEtat').val(AGENT_filters.etat);
+    $('#idAgentsFilterClasse, #idAgentsFilterServeur, #idAgentsFilterEtat').off('change').on('change', AGENT_filters_changed);
+
+    AGENT_live_subscribe ( AGENT_list_on_live );
+
+    var menu = "";
+    Object.keys(AGENT_CLASSES).forEach ( function (classe)
+     { var def = AGENT_CLASSES[classe];
+       if (!def.set) return;
+       menu += "<li><a class='dropdown-item' href='#' onclick=\"AGENT_Create('"+classe+"'); return(false);\">"+
+               "<i class='fas fa-"+def.icon+" text-primary'></i> "+htmlEncode(def.label)+"</a></li>";
+     });
+    $('#idAgentsAddMenu').html(menu);
+
+    AGENT_on_change = AGENT_refresh;
+
+    $('#idTableAGENT').DataTable(
      { pageLength : 50,
        fixedHeader: true, paging: false, ordering: true, searching: true,
-       ajax: { url : $ABLS_API+"/agent/list", type : "GET", dataSrc: "agents",
-               contentType: "application/json",
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              }
+       ajax: { url : $ABLS_API+"/agent/list", type : "GET", contentType: "application/json",
+               dataSrc: function (json)
+                { var agents = json.agents || [];
+                  AGENT_live_states = {};
+                  agents.forEach ( function (item)
+                   { AGENT_heartbeat_load(item); AGENT_live_states[item.agent_tech_id] = AGENT_etat(item); });
+                  AGENT_filters_populate ( agents );
+                  return(agents);
+                },
+               error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
              },
-       rowId: "agent_id",
+       initComplete: AGENT_filters_apply,
        columns:
-         [ { "data": null, "title":"Status", "className": "align-middle text-center",
-             "render": function (item)
-               { var icone;
-                 if (item.is_master) { icone = "crown"; } else { icone = "asterisk"; }
-                 if (item.is_alive)  { color = "success"; } else { color = "danger"; }
-                 return ("<i class='fas fa-2x fa-"+icone+" text-"+color+"'></i>");
-               }
-           },
-           { "data": null, "title":"Branche", "className": "align-middle text-center",
-             "render": function (item)
-              { result = Badge ( "secondary", "Branche is "+item.branche, item.branche )
-                return(result);
+        [ { "data": null, "title":"Server", "className": "align-middle text-center",
+            "render": function (item, type)
+              { if (type === "filter") return( item.server_hostname );
+                return( htmlEncode(item.server_hostname) ); }
+          },
+          { "data": null, "title":"Tech_id", "className": "align-middle text-center",
+            "render": function (item, type)
+              { if (type === "filter" || type === "sort") return( item.agent_tech_id );
+                return( AGENT_link ( item, item.agent_tech_id, "Ouvrir l'agent" ) ); }
+          },
+          { "data": null, "title":"Classe", "className": "align-middle text-center d-none d-lg-table-cell",
+            "render": function (item, type)
+              { if (type === "filter" || type === "sort") return( item.agent_classe );
+                var label = (item.agent_classe === "server" ? "Serveur" : AGENT_class(item.agent_classe).label) +
+                            " - " + (item.version || "none");
+                var html = Lien ( "/agents?classe="+encodeURIComponent(item.agent_classe || ""), "Filtrer sur cette classe", label );
+                if (AGENT_upgrade_available(item))
+                 { var latest = AGENT_latest_versions["abls-agent-"+item.agent_classe];
+                   html += " <button type='button' class='btn btn-link text-warning p-0 ms-1 agent-upgrade-button'"+
+                           " title='Upgrader vers la version "+htmlEncode(latest)+"'"+
+                           " aria-label='Upgrader vers la version "+htmlEncode(latest)+"'><i class='fas fa-upload'></i></button>";
+                 }
+                return( html );
               }
-           },
-           { "data": null, "title":"Hostname", "className": "align-middle text-center",
+          },
+          { "data": null, "title":"Enable", "className": "align-middle text-center d-none d-md-table-cell",
              "render": function (item)
-              { result = Lien ( "/agent/"+item.agent_uuid, "Voir l'agent", item.agent_hostname + " " );
-                return(result);
-              }
-           },
-           { "data": null, "title":"Version", "className": "align-middle text-center",
-             "render": function (item)
-              { return( item.version );
-              }
-           },
-           { "data": null, "title":"Start/Heartbeat", "className": "align-middle text-center",
-             "render": function (item)
-              { return( item.start_time +"<br>" + item.heartbeat_time);
-              }
-           },
-           { "data": null, "title":"Description", "className": "align-middle ",
-             "render": function (item)
-              { return( htmlEncode ( item.description ) );
-              }
-           },
-           { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
-             "render": function (item)
-               { boutons = Bouton_deroulant_start ( (item.is_alive ? "primary" : "secondary"), "" );
-                 if (item.is_alive)
-                  { boutons += Bouton_deroulant_add ( "warning", "Upgrader",  "AGENT_Upgrade", item.agent_id, "download" );
-                    boutons += Bouton_deroulant_add ( "warning", "Restarter", "AGENT_Reset",   item.agent_id, "redo" );
-                    boutons += Bouton_deroulant_add_spacer();
-                  }
-                 if (item.is_master === false && item.is_alive)
-                  { boutons += Bouton_deroulant_add ( "danger", "Set Master", "AGENT_Set_master", item.agent_id, "crown" );
-                    boutons += Bouton_deroulant_add_spacer();
-                  }
-                 boutons += Bouton_deroulant_add ( "danger",  "Supprimer", "AGENT_Delete",  item.agent_id, "trash" );
-                 boutons += Bouton_deroulant_end ();
-                 return(boutons);
-               },
-           }
-         ],
-       order: [ [0, "desc"] ],
-       responsive: false,
+              { return( Switch ( "idSwitchEnable_" + item.agent_tech_id,
+                                 "Activer/Désactiver l'agent",
+                                 item.enable,
+                                 "agent-enable-switch",
+                                 "data-agent-tech-id='" + item.agent_tech_id + "'" ) ); }
+          },
+          { "data": null, "title":"Etat", "className": "align-middle text-center d-none d-md-table-cell",
+            "render": function (item, type)
+              { if (type === "filter" || type === "sort") return( AGENT_etat(item) );
+                var alive = AGENT_is_alive(item);
+                var ioBadge = Badge( (alive ? "success" : (item.enable ? "danger" : "secondary")),
+                                     AGENT_state_tooltip(item), (alive ? "UP" : "DOWN") );
+                var mqttLocalBadge = Badge( (alive && item.mqtt_local_connected) ? "success" : "secondary", "MQTT Local", "MQTT Local" );
+                return( ioBadge + " " + mqttLocalBadge );
+              },
+          },
+          { "data": "description", "title":"Description", "className": "align-middle d-none d-lg-table-cell " },
+          { "data": null, "title":"Status", "className": "align-middle text-center d-none d-xl-table-cell",
+            "render": function (item)
+             { return( '<span class="d-inline-flex align-items-center gap-1"><i class="fas fa-heartbeat text-danger"></i> ' + AGENT_link ( item, item.agent_status || "-", "Voir la supervision de l'agent" ) + '</span>' ); }
+          },
+          { "data": null, "title":"Log_level", "className": "align-middle text-center d-none d-xl-table-cell",
+            "render": function (item)
+             { return( AGENT_log_level_selector ( item.agent_tech_id, item.log_level ) ); },
+          },
+          { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
+            "render": function (item)
+             { var boutons = Bouton_deroulant_start();
+               if (item.agent_classe !== "server" && item.agent_classe !== "dls")
+                { var def = AGENT_class(item.agent_classe);
+                  if (def.set) boutons += Bouton_deroulant_add ( "primary", "Paramètres", "Redirect", AGENT_url ( item.agent_classe, item.agent_tech_id, "parametres" ), "cog" );
+                  if (def.tab) boutons += Bouton_deroulant_add ( "primary", AGENT_TABS[def.tab].label, "Redirect",
+                                                                 AGENT_url ( item.agent_classe, item.agent_tech_id, def.tab ), AGENT_TABS[def.tab].icon );
+                  boutons += Bouton_deroulant_add_spacer();
+                }
+               boutons += Bouton_deroulant_add ( "warning", "Tester", "AGENT_test", item.agent_tech_id, "vial" );
+               boutons += Bouton_deroulant_add ( "warning", "Redémarrer", "AGENT_restart", item.agent_tech_id, "sync-alt" );
+               if (item.agent_classe !== "server")
+                { if (AGENT_is_alive(item))
+                   { boutons += Bouton_deroulant_add ( "danger", "Arrêter",   "AGENT_stop", item.agent_tech_id, "stop" ); }
+                  else
+                   { boutons += Bouton_deroulant_add ( "success", "Démarrer", "AGENT_start", item.agent_tech_id, "play" ); }
+                  boutons += Bouton_deroulant_add_spacer();
+                  boutons += Bouton_deroulant_add ( "danger", "Supprimer", "AGENT_delete", item.agent_tech_id, "trash", "'"+htmlEncode(item.agent_classe)+"'" );
+                }
+               boutons += Bouton_deroulant_end();
+               return ( boutons );
+             }
+          },
+        ],
      });
-    setInterval ( function () { AGENT_Refresh (); }, 30000 );
+
+    AGENT_load_inventory();
+
+    $(document).off('change.agentsEnable', '.agent-enable-switch').on('change.agentsEnable', '.agent-enable-switch', function()
+      { var agent_tech_id = $(this).data('agent-tech-id');
+        var newState = $(this).is(':checked');
+        if (newState) AGENT_set_enable(agent_tech_id);
+        else AGENT_set_disable(agent_tech_id);
+      });
+
+    $(document).off('click.agentsUpgrade', '.agent-upgrade-button').on('click.agentsUpgrade', '.agent-upgrade-button', function()
+      { var item = $('#idTableAGENT').DataTable().row($(this).closest('tr')).data();
+        if (item) AGENT_upgrade(item.agent_tech_id);
+      });
+
+    window.Unload_page = function ()
+     { AGENT_live_unsubscribe ( AGENT_list_on_live );
+       AGENT_on_change = null;
+     };
   }

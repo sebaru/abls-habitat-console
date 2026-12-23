@@ -65,11 +65,7 @@
      { pageLength : 50,
        fixedHeader: true,
        ajax: {	url : $ABLS_API+"/mnemos/list",	type : "GET", data: { "classe": "TEMPO", "tech_id": tech_id }, dataSrc: "mnemos_TEMPO",
-               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); }
              },
        rowId: "mnemo_tempo_id",
        columns:
@@ -78,7 +74,7 @@
                { return( Lien ( "/dls/"+item.tech_id, "Voir la source", item.tech_id ) ); }
            },
            { "data": "acronyme",   "title":"Acronyme",   "className": "align-middle text-center" },
-           { "data": null, "title":"Libellé",    "className": "align-middle ",
+           { "data": null, "title":"Libellé",    "className": "align-middle d-none d-lg-table-cell ",
              "render": function (item)
                { return(htmlEncode(item.libelle)); }
            },
@@ -89,11 +85,7 @@
      { pageLength : 50,
        fixedHeader: true,
        ajax: {	url : $ABLS_API+"/mnemos/list",	type : "GET", data: { "classe": "R", "tech_id": tech_id }, dataSrc: "mnemos_REGISTRE",
-               error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
              },
        rowId: "mnemo_registre_id",
        columns:
@@ -109,11 +101,11 @@
              "render": function (item)
                { return(htmlEncode(item.libelle)); }
            },
-           { "data": null,      "title":"Unité",    "className": "align-middle hidden-xs",
+           { "data": null,      "title":"Unité",    "className": "align-middle d-none d-md-table-cell ",
              "render": function (item)
                { return(htmlEncode(item.unite)); }
            },
-           { "data": null, "title":"Archivage", "className": "",
+           { "data": null, "title":"Archivage", "className": "d-none d-xl-table-cell ",
              "render": function (item)
                { return( Select ( "idRArchivage_"+item.mnemo_registre_id,
                                   "Mnemos_R_set_archivage('"+item.mnemo_registre_id+"')", ModeArchivage, item.archivage ) ); }
@@ -127,11 +119,7 @@
        fixedHeader: true,
        ajax: { url : $ABLS_API+"/mnemos/list", type : "GET", data: { "classe": "CI", "tech_id": tech_id }, dataSrc: "mnemos_CI",
 
-               error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
              },
        rowId: "mnemo_ci_id",
        columns:
@@ -144,11 +132,11 @@
              "render": function (item)
                { return(htmlEncode(item.libelle)); }
            },
-           { "data": null,      "title":"Unité",    "className": "align-middle hidden-xs",
+           { "data": null,      "title":"Unité",    "className": "align-middle d-none d-md-table-cell ",
              "render": function (item)
                { return(htmlEncode(item.unite)); }
            },
-           { "data": null, "title":"Archivage", "className": "",
+           { "data": null, "title":"Archivage", "className": "d-none d-xl-table-cell ",
              "render": function (item)
                { return( Select ( "idCIArchivage_"+item.mnemo_ci_id,
                                   "Mnemos_CI_set_archivage('"+item.mnemo_ci_id+"')", ModeArchivage, item.archivage ) ); }
@@ -160,11 +148,7 @@
      { pageLength : 50,
        fixedHeader: true,
        ajax: {	url : $ABLS_API+"/mnemos/list",	type : "GET", data: { "classe": "CH", "tech_id": tech_id }, dataSrc: "mnemos_CH",
-               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); }
              },
        rowId: "mnemo_ch_id",
        columns:
@@ -184,11 +168,7 @@
      { pageLength : 50,
        fixedHeader: true,
        ajax: {	url : $ABLS_API+"/mnemos/list",	type : "GET", data: { "classe": "WATCHDOG", "tech_id": tech_id }, dataSrc: "mnemos_WATCHDOG",
-               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); }
              },
        rowId: "mnemo_watchdog_id",
        columns:
@@ -209,11 +189,7 @@
      { pageLength : 50,
        fixedHeader: true,
        ajax: {	url : $ABLS_API+"/mnemos/list",	type : "GET", data: { "classe": "HORLOGE", "tech_id": tech_id }, dataSrc: "mnemos_HORLOGE",
-               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_Error(xhr.statusText); }
              },
        rowId: "mnemo_horloge_id",
        columns:
@@ -231,9 +207,9 @@
           },
           { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
             "render": function (item)
-              { boutons = Bouton_actions_start ();
-                boutons += Bouton_actions_add ( "primary", "Editer les ticks", "Redirect", "/home/horloge/"+item.id, "pen", null );
-                boutons += Bouton_actions_end ();
+              { boutons = Bouton_deroulant_start();
+                boutons += Bouton_deroulant_add ( "primary", "Editer les ticks", "Redirect", "/home/horloge/"+item.id, "pen" );
+                boutons += Bouton_deroulant_end ();
                 return(boutons);
               },
           }

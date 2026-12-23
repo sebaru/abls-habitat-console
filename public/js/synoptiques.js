@@ -41,7 +41,7 @@
      }*/
   }
 /********************************************* Afichage du modal d'edition synoptique *****************************************/
- function SYN_Add ( syn_id )
+ function SYN_Add ( syn_id, page, libelle )
   { selection = $('#idTableSYN').DataTable().row("#"+syn_id).data();
     $('#idModalSynEditTitre').text ( "Ajouter un synoptique" );
     $('#idModalSynEditPPage').empty();
@@ -52,12 +52,13 @@
                                                                          } ),
              function ( i, syn )
               { $('#idModalSynEditPPage').append("<option value='"+syn.syn_id+"'>"+syn.page+"</option>"); } );
+    $('#idModalSynEditPPage').attr("disabled", false);
     if (syn_id>0) $('#idModalSynEditPPage').val ( syn_id );
-    $('#idModalSynEditPage').val("");
+    $('#idModalSynEditPage').val(page || "");
     $('#idModalSynEditPage').attr("oninput", "Synoptique_set_controle_page(null)");
     Synoptique_set_controle_page (null)
     $('#idModalSynEditAffichage').val("0");
-    $('#idModalSynEditLibelle').val("");
+    $('#idModalSynEditLibelle').val(libelle || "");
     $('#idModalSynEditAccessLevel').attr("max", localStorage.getItem("access_level") ).val(0);
     $('#idModalSynEditValider').attr( "onclick", "SYN_Set('0')" );
     $('#idModalSynEdit').modal("show");
@@ -89,17 +90,20 @@
   }
 /************************************ Envoi les infos de modifications synoptique *********************************************/
  function Valide_del_synoptique ( selection )
-  { Send_to_API ( "DELETE", "/syn/delete", selection, function(Response)
-     { $('#idTableSYN').DataTable().ajax.reload(null, false);
+  { var json_request = { syn_id: selection.syn_id };
+    Send_to_API ( "DELETE", "/syn/delete", json_request, function(Response)
+     { Show_toast_ok ( "Synoptique supprimé.");
+       SYN_Refresh();
      }, null );;
   }
 /********************************************* Afichage du modal d'edition synoptique *****************************************/
  function SYN_Del ( syn_id )
   { selection = $('#idTableSYN').DataTable().row("#"+syn_id).data();
     Show_modal_del ( "Détruire le synoptique ?",
-                     "Etes-vous sur de vouloir supprimer le synoptique suivant ?",
-                     selection.page+" ("+selection.libelle + ") et RECURSIVEMENT toutes ses dépendances (sous-synoptiques, DLS, mnémoniques, ...)",
-                     function () { Valide_del_synoptique(selection); } );
+                     "Les synoptiques fils, D.L.S, tableaux et caméras seront rattachés au parent. Confirmer la suppression ?",
+                     selection.page+" ("+selection.libelle + ")",
+                     function () { Valide_del_synoptique(selection); }
+                   );
   }
 
 /******************************************************************************************************************************/
@@ -116,21 +120,27 @@
   { selection = $('#idTableSYN').DataTable().row("#"+syn_id).data();
     $('#idSynEditImageTitre').text ( "Modifier l'image pour " + htmlEncode(selection.libelle) );
 
-    images = [ "syn_maison.png", "syn_communication.png", "syn_reseau.png",
-               "syn_buanderie.png", "syn_camera.png", "syn_chambre_double.png", "syn_chambre_simple.png",
-               "syn_bureaux.svg",
-               "syn_cuisine.png", "syn_garage.png", "syn_cour.png",
-               "syn_jardin.png", "syn_arrosage_1.svg", "syn_arrosage_2.svg", "syn_tondeuse.svg",
-               "syn_robinet.svg", "syn_robinet_ecs.svg", "syn_eau_chaude.svg", "syn_eau_froide.svg", 
-               "syn_piscine.png", "syn_chimie.svg", "syn_puit.svg",
+    images = [ "syn_maison.png",
+               "syn_buanderie.png", "syn_chambre_double.png", "syn_chambre_simple.png",
                "syn_salle_de_bain.png", "syn_congelateur.svg", "syn_salon.png", "syn_jeux.png", "syn_tele.png",
+               "syn_piscine.png", "syn_chimie.svg", "syn_puit.svg",
                "syn_ouvrants.png", "syn_porte.png", "syn_volets.png", "syn_velux.svg",
                "syn_soleil.svg", "syn_luminaires.png", "syn_spot.png", "syn_sonorisation.png",
-               "syn_confort.png", "syn_poele.svg", "syn_ventilateur.svg", "syn_energie.png",
-               "syn_electricite.png", "syn_shelly.jpg", "syn_linky.jpg", "syn_ups.png", "syn_panneau_solaire.png",
+               "syn_confort.png", "syn_poele.svg", "syn_ventilateur.svg",
+               "syn_bureaux.svg", "syn_cuisine.png", "syn_garage.png", "syn_cour.png",
+
+               "syn_jardin.png", "syn_arrosage.svg", "syn_tondeuse.svg",
+
+
+               "syn_energie.png", "syn_electricite.png", "syn_shelly.jpg", "syn_linky.jpg", "syn_ups.png", "syn_panneau_solaire.png",
+               "syn_groupe_electrogene.svg", "syn_essence.svg",
+
                "syn_chaudiere.png", "syn_chauffe_eau.svg", "syn_chauffe_eau_solaire.svg", "syn_chauffage.svg",
-               "syn_essence.svg",
+               "syn_robinet.svg", "syn_robinet_ecs.svg", "syn_eau_chaude.svg", "syn_eau_froide.svg",
+
+
                "syn_acces.svg", "syn_maintenance.png", "syn_parametres.png", "syn_menu_parametres.png", "syn_horloge.png",
+               "syn_camera.png", "syn_communication.png", "syn_reseau.png",
              ];
 
     liste = $("#idSynEditImageListe");
@@ -147,29 +157,33 @@
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
   { console.log ("in load synoptique !");
+    Assistant_set_context (
+     { type: "syn_list",
+       title: "Assistant — synoptiques",
+       notice: "Votre demande et la liste des synoptiques accessibles sont envoyées %FOURNISSEUR%. " +
+               "La création ouvre un formulaire à valider. Vous confirmez chaque modification ou suppression.",
+       placeholder: "Ex : ajoute un synoptique Onduleur sous ENERGIE",
+       after_action: function () { if (document.getElementById("idTableSYN")) SYN_Refresh(); },
+     } );
     $('#idTableSYN').DataTable(
        { pageLength : 25,
          fixedHeader: true,
          ajax: {	url : $ABLS_API+"/syn/list", type : "GET", dataSrc: "synoptiques", contentType: "application/json",
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              }
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
                },
          rowId: "syn_id",
          columns:
-          [ { "data": "syn_id", "title": "#", "className": "align-middle text-center" },
+          [ { "data": "syn_id", "title": "#", "className": "align-middle text-center d-none d-xl-table-cell" },
             { "data": null, "title":"Aperçu", "className": "align-middle text-center",
               "render": function (item)
                 { target = localStorage.getItem("static_data_url")+"/img/"+item.image;
                   return( "<img src='"+target+"' class='wtd-synoptique-preview' loading=lazy alt='No Image !' onclick='SYN_Edit_image("+item.syn_id+")' />" ); }
             },
-            { "data": null, "title":"<i class='fas fa-star'></i> Level", "className": "align-middle text-center",
+            { "data": null, "title":"<i class='fas fa-star'></i> Level", "className": "align-middle text-center d-none d-md-table-cell",
               "render": function (item)
                 { return( Badge_Access_level ( item.access_level ) ); }
             },
-            { "data": null, "title": "Parent", "className": "align-middle text-center",
+            { "data": null, "title": "Parent", "className": "align-middle text-center d-none d-md-table-cell",
               "render": function (item)
                 { return( Lien ( "/synoptique/"+item.ppage, "Voir les fils de "+item.plibelle, item.ppage ) ); },
             },
@@ -177,27 +191,29 @@
               "render": function (item)
                 { return( Lien ( "/atelier/"+item.page, "Voir le synoptique "+item.libelle, item.page ) ); },
             },
-            { "data": null, "title": "Description", "className": "align-middle ",
+            { "data": null, "title": "Description", "className": "align-middle d-none d-md-table-cell ",
               "render": function (item)
                 { return( Lien ( "/atelier/"+item.page, "Voir le synoptique "+item.libelle, item.libelle ) ); },
             },
-            { "data": "dls_count", "title": "#dls", "className": "align-middle text-center" },
-            { "data": "subsyn_count", "title": "#SubSyn", "className": "align-middle text-center" },
+            { "data": "dls_count", "title": "#dls", "className": "align-middle text-center d-none d-lg-table-cell" },
+            { "data": "subsyn_count", "title": "#SubSyn", "className": "align-middle text-center d-none d-lg-table-cell" },
             { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
               "render": function (item)
-                { boutons = Bouton_deroulant_start ( "primary", "" );
+                { boutons = Bouton_deroulant_start();
                   if (item.mode_affichage==true) boutons += Bouton_deroulant_add ( "primary", "Ouvrir l'atelier", "Redirect", "/atelier/"+item.page, "image" );
                   boutons += Bouton_deroulant_add ( "primary", "Editer", "SYN_Edit", item.syn_id, "pen" );
                   boutons += Bouton_deroulant_add ( "success", "Ajouter un synoptique fils", "SYN_Add", item.syn_id, "plus" );
                   boutons += Bouton_deroulant_add ( "primary", "Voir les tableaux", "Redirect", '/tech/tableau?syn_id='+item.syn_id, "chart-line" );
-                  if (item.syn_id!=1) boutons += Bouton_deroulant_add ( "danger", "Supprimer le synoptique", "SYN_Del", item.syn_id, "trash" );
+                  if (item.syn_id!=1)
+                   { boutons += Bouton_deroulant_add_spacer ();
+                     boutons += Bouton_deroulant_add ( "danger", "Supprimer le synoptique", "SYN_Del", item.syn_id, "trash" );
+                   }
                   boutons += Bouton_deroulant_end ();
                   return(boutons);
                 },
             }
           ],
          /*order: [ [0, "desc"] ],*/
-         /*responsive: true,*/
        }
      );
   }

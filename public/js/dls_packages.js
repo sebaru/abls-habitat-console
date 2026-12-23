@@ -53,7 +53,7 @@
   { selection = $('#idTableDLSPkg').DataTable().row("#"+dls_package_id).data();
     $('#idModalDlsPkgEditTitre').text("Modifier le Package " + selection.name );
     $('#idModalDlsPkgEditName').val(selection.name);
-    $('#idModalDlsPkgEditDescription').val(selection.name);
+    $('#idModalDlsPkgEditDescription').val(selection.description);
     $('#idModalDlsPkgEditValider').off("click").on("click", function () { DLS_Pkg_Set(selection.dls_package_id); } );
     $('#idModalDlsPkgEdit').modal("show");
   }
@@ -64,37 +64,33 @@
          fixedHeader: true,
          rowId: "dls_package_id",
          ajax: { url : $ABLS_API+"/dls/package/list", type : "GET", dataSrc: "dls_packages", contentType: "application/json",
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              },
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); },
                },
          columns:
-          [ { "data": "dls_package_id", "title":"#ID", "className": "align-middle  text-center" },
+          [ { "data": "dls_package_id", "title":"#ID", "className": "align-middle  text-center d-none d-xl-table-cell" },
             { "data": null, "title":"Nom", "className": "align-middle",
               "render": function (item)
                 { return( Lien ( "/dls/package/"+item.name, "Voir la source", item.name ) );
                 }
             },
-            { "data": null, "title":"Description", "className": "align-middle ",
+            { "data": null, "title":"Description", "className": "align-middle d-none d-lg-table-cell ",
               "render": function (item)
                 { return( Lien ( "/dls/package/"+item.name, "Voir la source", item.description ) );
                 }
             },
             { "data": null, "title":"Actions", "orderable": false, "className": "align-middle  text-center",
               "render": function (item)
-                { boutons = Bouton_actions_start ();
-                  boutons += Bouton_actions_add ( "outline-secondary", "Voir le code", "Redirect", "/dls/package/"+item.name, "code", null );
-                  boutons += Bouton_actions_add ( "outline-primary", "Editer", "Show_Modal_DLS_Pkg_Edit", item.dls_package_id, "pen", null );
-                  boutons += Bouton_actions_add ( "danger", "Supprimer le package", "Show_Modal_DLS_Pkg_Del", item.dls_package_id, "trash", null );
-                  boutons += Bouton_actions_end ();
+                { boutons = Bouton_deroulant_start();
+                  boutons += Bouton_deroulant_add ( "primary", "Voir le code", "Redirect", "/dls/package/"+item.name, "code" );
+                  boutons += Bouton_deroulant_add ( "primary", "Editer", "Show_Modal_DLS_Pkg_Edit", item.dls_package_id, "pen" );
+                  boutons += Bouton_deroulant_add_spacer ();
+                  boutons += Bouton_deroulant_add ( "danger", "Supprimer le package", "Show_Modal_DLS_Pkg_Del", item.dls_package_id, "trash" );
+                  boutons += Bouton_deroulant_end ();
                   return(boutons);
                 }
             }
           ],
          /*order: [ [0, "desc"] ],*/
-         /*responsive: true,*/
        }
      );
 

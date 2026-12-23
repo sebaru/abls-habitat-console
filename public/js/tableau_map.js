@@ -56,7 +56,10 @@
 
     Send_to_API ( "GET", "/tableau/list", null, function(Response)
      { tableau = Response.tableaux.filter( function(item) { return item.tableau_id==Tableau_id } )[0];
-       if (tableau) $('#idTableauTitle').text(tableau.titre);
+       if (tableau)
+        { $('#idTableauTitle').text(tableau.titre);
+           Set_page_context ( "Courbes du Tableau " + tableau.titre );
+        }
      }, null );
 
     $('#idTableTableauMap').DataTable(
@@ -64,11 +67,7 @@
          fixedHeader: true,
          ajax: { url : $ABLS_API+"/tableau/map/list", type : "GET", dataSrc: "tableau_map", contentType: "application/json",
                  data: { tableau_id: Tableau_id },
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              }
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
                },
          rowId: "tableau_map_id",
          columns:
@@ -90,7 +89,7 @@
                         );
                 }
             },
-            { "data": null, "title":"Couleur", "className": "align-middle ",
+            { "data": null, "title":"Couleur", "className": "align-middle d-none d-md-table-cell ",
               "render": function (item)
                 { return( Input ( "text", "idTableauMapColor_"+item.tableau_map_id,
                                   "Tableau_Map_Set('"+item.tableau_map_id+"')",
@@ -99,7 +98,7 @@
                         );
                 }
             },
-            { "data": null, "title":"Méthode", "className": "align-middle ",
+            { "data": null, "title":"Méthode", "className": "align-middle d-none d-md-table-cell ",
               "render": function (item)
                 { return( Select ( "idTableauMapMethode_"+item.tableau_map_id,
                                    "Tableau_Map_Set('"+item.tableau_map_id+"')",
@@ -108,7 +107,7 @@
                         );
                 }
             },
-            { "data": null, "title":"Multiplicateur", "className": "align-middle ",
+            { "data": null, "title":"Multiplicateur", "className": "align-middle d-none d-xl-table-cell ",
               "render": function (item)
                 { return( Input ( "number", "idTableauMapMulti_"+item.tableau_map_id,
                                   "Tableau_Map_Set('"+item.tableau_map_id+"')",
@@ -117,7 +116,7 @@
                         );
                 }
             },
-            { "data": null, "title":"Offset", "className": "align-middle ",
+            { "data": null, "title":"Offset", "className": "align-middle d-none d-xl-table-cell ",
               "render": function (item)
                 { return( Input ( "number", "idTableauMapOffset_"+item.tableau_map_id,
                                   "Tableau_Map_Set('"+item.tableau_map_id+"')",
@@ -126,19 +125,19 @@
                         );
                 }
             },
-            { "data": "libelle", "title":"Libellé", "className": "align-middle text-center " },
+            { "data": "libelle", "title":"Libellé", "className": "align-middle text-center d-none d-lg-table-cell " },
             { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
               "render": function (item)
-                { boutons = Bouton_actions_start ();
-                  boutons += Bouton_actions_add ( "primary", "Voir la courbe", "Redirect", "/courbe/"+item.tech_id+"/"+item.acronyme+"/HOUR", "chart-line", null );
-                  boutons += Bouton_actions_add ( "danger", "Supprimer cette courbe", "Tableau_Map_Delete", item.tableau_map_id, "trash", null );
-                  boutons += Bouton_actions_end ();
+                { boutons = Bouton_deroulant_start();
+                  boutons += Bouton_deroulant_add ( "primary", "Voir la courbe", "Redirect", "/courbe/"+item.tech_id+"/"+item.acronyme+"/HOUR", "chart-line" );
+                  boutons += Bouton_deroulant_add_spacer ();
+                  boutons += Bouton_deroulant_add ( "danger", "Supprimer cette courbe", "Tableau_Map_Delete", item.tableau_map_id, "trash" );
+                  boutons += Bouton_deroulant_end ();
                   return(boutons);
                 },
             }
           ],
          /*order: [ [0, "desc"] ],*/
-         responsive: true,
        }
      );
   }

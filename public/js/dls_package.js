@@ -45,8 +45,8 @@
 
     Send_to_API ( "GET", "/dls/package/source", "name="+Name, function(Response)
      { Package = Response;
-       $("#idSourceTitle").text( "(#"+Package.dls_package_id+") - " + Package.name + " - " + Package.description);
-       SourceCode.getDoc().setValue(Package.sourcecode);
+      Set_page_context ( "Edition du package D.L.S (#"+Package.dls_package_id+") - " + Package.name + " - " + Package.description );
+      SourceCode.getDoc().setValue(Package.sourcecode);
      }, null);
   }
 /*----------------------------------------------------------------------------------------------------------------------------*/

@@ -42,7 +42,7 @@
 /**************************************** Supprime une connexion meteo ********************************************************/
  function AUDIOZONE_Del_Valider ( selection )
   { if (selection.audio_zone_id==1)
-     { Show_toast_ko ( "La suppression de la zone par défaut est interdite !" ); return; }
+     { Show_shell_error ( "La suppression de la zone par défaut est interdite !" ); return; }
 
     var json_request = { audio_zone_name : selection.audio_zone_name };
     Send_to_API ( 'DELETE', "/audio/zones/delete", json_request, function(Response)
@@ -65,11 +65,7 @@
        fixedHeader: true, paging: false, ordering: true, searching: true,
        ajax: { url : $ABLS_API+"/audio/zones/list", type : "GET", dataSrc: "audio_zones", contentType: "application/json",
                /*data: function() { return ( "classe=audio" ); },*/
-               error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-               beforeSend: function (request)
-                            { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                              request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                            }
+               error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); }
              },
        rowId: "audio_zone_id",
        columns:
@@ -79,23 +75,25 @@
                  return( Lien ( "/audio/zone/"+item.audio_zone_name, "Voir la zone "+item.audio_zone_name, item.audio_zone_name ) );
                }
            },
-           { "data": null, "title":"Description", "className": "align-middle text-center",
+           { "data": null, "title":"Description", "className": "align-middle text-center d-none d-lg-table-cell",
              "render": function (item)
                { return( htmlEncode(item.description) ); }
            },
            { "data": null, "title":"Actions", "orderable": false, "className":"align-middle text-center",
              "render": function (item)
-               { boutons = Bouton_actions_start ();
-                 if (item.audio_zone_id!=1) boutons += Bouton_actions_add ( "primary", "Editer la zone de diffusion", "AUDIOZONE_Edit", item.audio_zone_id, "pen", null );
-                 boutons += Bouton_actions_add ( "outline-primary", "Tester la diffusion", "AUDIOZONE_Test", item.audio_zone_id, "question", null );
-                 if (item.audio_zone_id!=1) boutons += Bouton_actions_add ( "danger", "Supprimer la zone", "AUDIOZONE_Del", item.audio_zone_id, "trash", null );
-                 boutons += Bouton_actions_end ();
+               { boutons = Bouton_deroulant_start();
+                 if (item.audio_zone_id!=1) boutons += Bouton_deroulant_add ( "primary", "Editer la zone de diffusion", "AUDIOZONE_Edit", item.audio_zone_id, "pen" );
+                 boutons += Bouton_deroulant_add ( "primary", "Tester la diffusion", "AUDIOZONE_Test", item.audio_zone_id, "question" );
+                 if (item.audio_zone_id!=1)
+                  { boutons += Bouton_deroulant_add_spacer ();
+                    boutons += Bouton_deroulant_add ( "danger", "Supprimer la zone", "AUDIOZONE_Del", item.audio_zone_id, "trash" );
+                  }
+                 boutons += Bouton_deroulant_end ();
                  return(boutons);
                },
            }
          ],
        /*order: [ [0, "desc"] ],*/
-       /*responsive: true,*/
      });
 
   }

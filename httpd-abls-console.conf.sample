@@ -1,23 +1,54 @@
+# ============================================================
+# ABLS Habitat Console — Apache VirtualHost
+#
+# Prérequis Fedora :
+#   dnf install httpd mod_ssl
+#   certbot --apache -d my-abls-console.mydomain
+#
+# Modules Apache nécessaires :
+#   mod_ssl, mod_proxy, mod_proxy_http
+#
+# Authentification : gérée côté browser via keycloak.js (adapter Keycloak).
+# Configurer public/js/config.js à partir de public/js/config.js.sample
+# ============================================================
+
+# ── HTTP → HTTPS ─────────────────────────────────────────────
+<VirtualHost *:80>
+  ServerName my-abls-console.mydomain
+  Redirect permanent / https://my-abls-console.mydomain/
+</VirtualHost>
+
+# ── HTTPS ────────────────────────────────────────────────────
 <VirtualHost *:443>
   ServerName my-abls-console.mydomain
 
+  # ── TLS (Let's Encrypt / certbot) ──────────────────────────
   SSLEngine on
-  SSLCertificateFile /etc/letsencrypt/live/my-abls-console.mydomain/cert.pem
+  SSLCertificateFile    /etc/letsencrypt/live/my-abls-console.mydomain/fullchain.pem
   SSLCertificateKeyFile /etc/letsencrypt/live/my-abls-console.mydomain/privkey.pem
-  SSLCertificateChainFile /etc/letsencrypt/live/my-abls-console.mydomain/chain.pem
-  SSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1
-  SSLCompression      off
-  SSLSessionTickets   off
-  SSLHonorCipherOrder on
-  SSLCipherSuite      ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256
+  SSLProtocol           all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1
+  SSLCompression        off
+  SSLSessionTickets     off
+  SSLHonorCipherOrder   on
+  SSLCipherSuite        ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:\
+                        ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:\
+                        ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:\
+                        ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:\
+                        ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256
 
   CustomLog "logs/console_access.log" "%v %h %l %u %t \"%r\" %>s %b"
 
-DocumentRoot /var/www/html/abls-console/public
+  # ── Assets SPA ───────────────────────────────────────────────
+  DocumentRoot /var/www/html/abls-console/public
 
-        <Directory "/var/www/html/abls-console/public">
-            AllowOverride All
-            Require all granted
-        </Directory>
+  <Directory "/var/www/html/abls-console/public">
+    Options -Indexes
+    AllowOverride None
+    Require all granted
+
+    # SPA routing : toute URL sans extension inconnue → index.html
+    FallbackResource /index.html
+  </Directory>
 
 </VirtualHost>
+

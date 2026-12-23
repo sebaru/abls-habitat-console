@@ -27,7 +27,7 @@
   { selection = $('#idTableDLS').DataTable().row("#"+dls_id).data();
 
     if (selection.dls_id==1)
-     { Show_toast_ko ( "La suppression du DLS originel est interdite !" ); return; }
+     { Show_shell_error ( "La suppression du DLS originel est interdite !" ); return; }
 
     Show_modal_del ( "Détruire le module ?",
                      "Etes-vous sur de vouloir supprimer le module DLS et toutes ses dépendances (Mnémoniques, ...) ?",
@@ -114,24 +114,29 @@
   }
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
-  { $('#idTableDLS').DataTable(
+  { Assistant_set_context (
+     { type: "dls_list",
+       title: "Assistant — modules D.L.S",
+       notice: "Votre demande et la liste des modules D.L.S sont envoyées %FOURNISSEUR%. " +
+               "Actions disponibles, après confirmation : renommer, activer, désactiver, redémarrer un module, " +
+               "changer son nom, sa description ou son synoptique.",
+       placeholder: "Ex : renomme le module CHAMBRE en CHAMBRE_PARENTS",
+       after_action: function () { if (document.getElementById("idTableDLS")) DLS_Refresh(); },
+     } );
+    $('#idTableDLS').DataTable(
        { pageLength : 50,
          fixedHeader: true,
          rowId: "dls_id",
          ajax: { url : $ABLS_API+"/dls/list", type : "GET", dataSrc: "dls", contentType: "application/json",
-                 error: function ( xhr, status, error ) { Show_toast_ko(xhr.statusText); },
-                 beforeSend: function (request)
-                              { request.setRequestHeader('Authorization', 'Bearer ' + Token);
-                                request.setRequestHeader('X-ABLS-DOMAIN', localStorage.getItem("domain_uuid") );
-                              },
+                 error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); },
                },
          columns:
-          [ { "data": "dls_id", "title":"#ID", "className": "align-middle  text-center" },
-            { "data": null, "title": "Page", "className": "align-middle text-center",
+          [ { "data": "dls_id", "title":"#ID", "className": "align-middle  text-center d-none d-xl-table-cell" },
+            { "data": null, "title": "Page", "className": "align-middle text-center d-none d-md-table-cell",
               "render": function (item)
                 { return( Lien ( "/atelier/"+item.page, "Voir le synoptique "+item.page, item.page ) + "<br>#" + item.syn_id ); },
             },
-            { "data": null, "title":"Enabled", "className": "align-middle  text-center",
+            { "data": null, "title":"Enabled", "className": "align-middle  text-center d-none d-md-table-cell",
               "render": function (item)
                 { if (item.enable==true)
                    { return( Bouton ( "success", "Désactiver le plugin", "Dls_stop_plugin", item.dls_id, "Actif" ) ); }
@@ -165,16 +170,14 @@
             },
             { "data": null, "title":"Statut", "className": "align-middle text-center",
               "render": function (item)
-                { if (item.compil_status==false)
-                   { return( Bouton ( "secondary", "Not compiled", null, null, "Not compiled" ) ); }
-                  if (item.error_count>0)
+                { if (item.error_count>0)
                    { return( Bouton ( "outline-danger", "Erreur rencontrée", null, null, "Error" ) ); }
                   if (item.warning_count>0)
                    { return( Bouton ( "outline-warning", "Warning rencontré", null, null, "Warning" ) ); }
                   return( Bouton ( "success", "Aucune erreur", null, null, "OK" ) );
                 }
             },
-            { "data": null, "title":"Stats", "className": "align-middle text-center",
+            { "data": null, "title":"Stats", "className": "align-middle text-center d-none d-lg-table-cell",
               "render": function (item)
                 { return( Badge ( "primary", "Nombre de compilation", item.nbr_compil.toString() ) + "<br>" +
                           Badge ( "secondary", "Nombre de ligne", item.nbr_ligne.toString() ) + "<br>" +
@@ -182,13 +185,13 @@
                         );
                 }
             },
-            { "data": null, "title":"Date Compil", "className": "align-middle text-center ",
+            { "data": null, "title":"Date Compil", "className": "align-middle text-center d-none d-xl-table-cell ",
               "render": function (item)
                 { return( item.compil_date + "<br>" + item.compil_user ); }
             },
             { "data": null, "title":"Actions", "orderable": false, "className": "align-middle text-center",
               "render": function (item)
-                { boutons = Bouton_deroulant_start ( "primary", "" );
+                { boutons = Bouton_deroulant_start();
                   if (item.package == "" || item.package == "custom")
                    { boutons += Bouton_deroulant_add ( "primary", "Voir le code", "Redirect", "/dls/"+item.tech_id, "code" ); }
                   else
@@ -198,9 +201,9 @@
                   boutons += Bouton_deroulant_add ( "primary", "Editer", "Show_Modal_Dls_Edit", item.dls_id, "pen" );
                   boutons += Bouton_deroulant_add_spacer();
                   boutons += Bouton_deroulant_add ( "primary", "Voir les messages", "Redirect", "/messages/"+item.tech_id, "book" );
-                  boutons += Bouton_deroulant_add ( "primary", "Voir les RUN", "Redirect", "/dls/run/"+item.tech_id, "eye" );
+                  boutons += Bouton_deroulant_add ( "primary", "Monitorer", "Redirect", "/dls/monitor/"+item.tech_id, "binoculars" );
                   if (item.dls_id!=1)
-                   { boutons += Bouton_deroulant_add_spacer();
+                   { boutons += Bouton_deroulant_add_spacer ();
                      boutons += Bouton_deroulant_add ( "danger", "Supprimer le plugin", "Show_Modal_Dls_Del", item.dls_id, "trash" );
                    }
                   boutons += Bouton_deroulant_end ();
@@ -209,7 +212,6 @@
             }
           ],
          /*order: [ [0, "desc"] ],*/
-         /*responsive: true,*/
        }
      );
 
