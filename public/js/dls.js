@@ -86,9 +86,9 @@
        };
     if (dls_id>0) json_request.dls_id = dls_id;                                                         /* Ajout ou édition ? */
 
-    Send_to_API ( "POST", "/dls/set", json_request, function(Response)
+    Send_to_API ( "POST", dls_id>0 ? "/dls/set" : "/dls/add", json_request, function(Response)
      {      if (dls_id>0) Show_toast_ok("D.L.S "+json_request.tech_id+" mis à jour");
-       else if (dls_id>0) Show_toast_ok("D.L.S "+json_request.tech_id+" ajouté");
+       else Show_toast_ok("D.L.S "+json_request.tech_id+" ajouté");
        DLS_Refresh();
      });
   }
