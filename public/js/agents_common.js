@@ -10,25 +10,25 @@
  var AGENT_CLASSES =
   { modbus:
      { label: "Modbus (Wago)", icon: "network-wired", tab: "io",
-       load: { url: "/modbus/list", dataSrc: "modbus" }, set: "/modbus/set",
+       load: { url: "/modbus/list", dataSrc: "modbus" }, add: "/modbus/add", set: "/modbus/set",
        fields: [ { name: "hostname", label: "Hostname", placeholder: "IP ou hostname" },
                  { name: "watchdog", label: "Watchdog", type: "number", parse: "int", min: 10, max: 1200, unit: "1/10 secondes", default: 600 } ]
      },
     phidget:
      { label: "Phidget", icon: "microchip", tab: "io",
-       load: { url: "/phidget/list", dataSrc: "phidgets" }, set: "/phidget/set",
+       load: { url: "/phidget/list", dataSrc: "phidgets" }, add: "/phidget/add", set: "/phidget/set",
        fields: [ { name: "hostname", label: "Hostname", placeholder: "@IP ou hostname" },
                  { name: "password", label: "Mot de passe", type: "password" },
                  { name: "serial",   label: "Serial Number", type: "number", parse: "number", min: 0, max: 999999 } ]
      },
     gpiod:
      { label: "GPIO (Raspberry Pi)", icon: "microchip", tab: "io",
-       load: { url: "/agent/get" }, set: "/gpiod/set",
+       load: { url: "/agent/get" }, add: "/gpiod/add", set: "/gpiod/set",
        fields: []
      },
     ups:
      { label: "Onduleur (UPS)", icon: "car-battery", tab: null,
-       load: { url: "/ups/list", dataSrc: "ups" }, set: "/ups/set",
+       load: { url: "/ups/list", dataSrc: "ups" }, add: "/ups/add", set: "/ups/set",
        fields: [ { name: "name",           label: "Nom de l'onduleur", placeholder: "Nom de l'onduleur dans NUT" },
                  { name: "host",           label: "Host", placeholder: "Adresse du serveur NUT" },
                  { name: "admin_username", label: "Admin Username" },
@@ -36,7 +36,7 @@
      },
     sms:
      { label: "SMS", icon: "sms", tab: null,
-       load: { url: "/sms/list", dataSrc: "sms" }, set: "/sms/set",
+       load: { url: "/sms/list", dataSrc: "sms" }, add: "/sms/add", set: "/sms/set",
        fields: [ { name: "ovh_service_name",       label: "Service OVH" },
                  { name: "ovh_application_key",    label: "Application Key",    type: "password" },
                  { name: "ovh_application_secret", label: "Application Secret", type: "password" },
@@ -44,33 +44,33 @@
      },
     meteo:
      { label: "Météo", icon: "cloud-sun", tab: null,
-       load: { url: "/meteo/list", dataSrc: "meteo" }, set: "/meteo/set",
+       load: { url: "/meteo/list", dataSrc: "meteo" }, add: "/meteo/add", set: "/meteo/set",
        fields: [ { name: "token",      label: "Token API", placeholder: "Token API METEO Concept" },
                  { name: "code_insee", label: "Code Insee Commune", placeholder: "Code Insee de la commune" } ]
      },
     audio:
      { label: "Audio", icon: "volume-up", tab: "zones",
-       load: { url: "/audio/list", dataSrc: "audio" }, set: "/audio/set",
+       load: { url: "/audio/list", dataSrc: "audio" }, add: "/audio/add", set: "/audio/set",
        fields: [ { name: "language", label: "Langue", placeholder: "fr", fallback: "fr" },
                  { name: "device",   label: "Périphérique", placeholder: "default", fallback: "default" },
                  { name: "volume",   label: "Volume", type: "number", parse: "int", min: 0, max: 100, unit: "%", default: 100 } ]
      },
     imsg:
      { label: "Messagerie XMPP", icon: "comments", tab: null,
-       load: { url: "/imsg/list", dataSrc: "imsg" }, set: "/imsg/set",
+       load: { url: "/imsg/list", dataSrc: "imsg" }, add: "/imsg/add", set: "/imsg/set",
       fields: [ { name: "jabber_id", label: "JabberID", type: "email" },
            { name: "jabber_password", label: "Mot de passe XMPP", type: "password" } ]
      },
     teleinfoedf:
      { label: "Téléinfo EDF", icon: "bolt", tab: null,
-       load: { url: "/teleinfoedf/list", dataSrc: "teleinfoedf" }, set: "/teleinfoedf/set",
+       load: { url: "/teleinfoedf/list", dataSrc: "teleinfoedf" }, add: "/teleinfoedf/add", set: "/teleinfoedf/set",
        fields: [ { name: "port",     label: "Port Device", placeholder: "FileSystem device /dev/xxx" },
                  { name: "standard", label: "Mode", type: "select", parse: "bool", default: false,
                    options: [ { valeur: false, texte: "Historique" }, { valeur: true, texte: "Standard" } ] } ]
      },
     shelly:
      { label: "Shelly", icon: "plug", tab: null,
-       load: { url: "/shelly/get" }, set: "/shelly/set",
+       load: { url: "/shelly/get" }, add: "/shelly/add", set: "/shelly/set",
        fields: [ { name: "hostname",  label: "Hostname", placeholder: "@IP ou hostname" },
                  { name: "string_id", label: "ID", placeholder: "ID du module" } ]
      },
@@ -510,7 +510,7 @@
 /********************************************* Création d'un agent ************************************************************/
  function AGENT_Create ( classe, tech_id, server_uuid )
   { var def = AGENT_class(classe);
-    if (!def.set) return;
+    if (!def.add) return;
     if (!$('#idAGENTCREATE').length)
      { $('body').append (
         "<div id='idAGENTCREATE' class='modal fade' tabindex='-1' role='dialog'>"+
@@ -530,7 +530,7 @@
     $('#idAGENTCREATEValider').off("click").on("click", function ()
      { var request = AGENT_Form_payload ( "idAGENTCREATE", classe );
        $('#idAGENTCREATE').modal("hide");
-       Send_to_API ( "POST", def.set, request, function ()
+       Send_to_API ( "POST", def.add, request, function ()
         { Show_toast_ok ( "Agent "+request.agent_tech_id+" créé." );
           Redirect ( AGENT_url ( classe, request.agent_tech_id, "parametres" ) );
         }, null );

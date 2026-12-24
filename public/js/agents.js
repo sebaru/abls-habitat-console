@@ -156,7 +156,7 @@
     var menu = "";
     Object.keys(AGENT_CLASSES).forEach ( function (classe)
      { var def = AGENT_CLASSES[classe];
-       if (!def.set) return;
+       if (!def.add) return;
        menu += "<li><a class='dropdown-item' href='#' onclick=\"AGENT_Create('"+classe+"'); return(false);\">"+
                "<i class='fas fa-"+def.icon+" text-primary'></i> "+htmlEncode(def.label)+"</a></li>";
      });
