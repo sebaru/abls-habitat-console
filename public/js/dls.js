@@ -4,7 +4,35 @@
 
 /************************************ Demande de refresh **********************************************************************/
  function DLS_Refresh ( )
-  { $('#idTableDLS').DataTable().ajax.reload(null, false); }
+  { if ($.fn.dataTable.isDataTable('#idTableDLS'))
+     $('#idTableDLS').DataTable().ajax.reload(null, false);
+  }
+
+ function Dls_running_status_render ( status, type )
+  { if (type !== "display") return(status);
+    var style = (status === "Running" ? "success" :
+                 status === "not running" || status === "never started" || status === "stopped" ? "secondary" : "danger");
+    return( "<span class='badge text-bg-"+style+" text-wrap'>"+htmlEncode(status)+"</span>" );
+  }
+
+ function Dls_on_status ( type, msg )
+  { if (type !== "STATUS" || !msg || !msg.tech_id || typeof msg.running_status !== "string") return;
+    if (!$.fn.dataTable.isDataTable('#idTableDLS')) return;
+    var table = $('#idTableDLS').DataTable();
+    var rows = table.rows ( function (index, item) { return(item.tech_id === msg.tech_id); } );
+    if (!rows.count()) return;
+    rows.every ( function ()
+     { var item = this.data();
+       item.running_status = msg.running_status;
+       this.data(item);
+     });
+    table.draw(false);
+  }
+
+ function Unload_page ()
+  { Mqtt_unsubscribe ( "DLS/STATUS" );
+    Mqtt_unset_handler ( "DLS" );
+  }
 /******************************************************************************************************************************/
  function Dls_start_plugin ( dls_id )
   { selection = $('#idTableDLS').DataTable().row("#"+dls_id).data();
@@ -144,6 +172,9 @@
                    { return( Bouton ( "outline-secondary", "Activer le plugin", "Dls_start_plugin", item.dls_id, "Désactivé" ) ); }
                 }
             },
+            { "data": "running_status", "title":"Exécution", "className": "align-middle text-center",
+              "render": Dls_running_status_render,
+            },
             { "data": null, "title":"TechID", "className": "align-middle text-center",
               "render": function (item)
                 { if (item.package == "" || item.package == "custom")
@@ -168,7 +199,7 @@
                    { return( Lien ( "/dls/params/"+item.tech_id, "Voir les paramètres", item.name ) ); }
                 }
             },
-            { "data": null, "title":"Statut", "className": "align-middle text-center",
+            { "data": null, "title":"Compilation", "className": "align-middle text-center",
               "render": function (item)
                 { if (item.error_count>0)
                    { return( Bouton ( "outline-danger", "Erreur rencontrée", null, null, "Error" ) ); }
@@ -215,5 +246,8 @@
        }
      );
 
+    Load_mqtt();
+    Mqtt_set_handler ( "DLS", Dls_on_status );
+    Mqtt_subscribe ( "DLS/STATUS" );
   }
 /*----------------------------------------------------------------------------------------------------------------------------*/

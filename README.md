@@ -20,6 +20,18 @@ It permits to manage domains and user access, to handle synoptics, DLS modules, 
 
 The API status page displays the Whisper speech recognition and Ollama server URLs returned by `/status`.
 
+## DLS execution status
+
+The module list shows **Exécution** immediately after **Enabled**, separately
+from **Compilation**. It displays the API's `running_status`: `never started`,
+`Running`, `not running` (disabled), `stopped` (clean unload/shutdown), or an
+escaped load-error diagnostic.
+The initial values come from `/dls/list`; `browsers/DLS/STATUS` updates the
+matching row live without resetting pagination or sorting. MQTT.js handles
+reconnection and resubscription without triggering a REST refresh. The next
+refresh retrieves persisted states missed while disconnected.
+The value is the last state reported by the agent, not an online indicator.
+
 ## Synoptic assistant
 
 From the synoptic list, the assistant can propose creating an empty synoptic,
