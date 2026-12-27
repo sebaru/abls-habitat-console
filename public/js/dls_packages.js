@@ -78,6 +78,7 @@
                 { return( Lien ( "/dls/package/"+item.name, "Voir la source", item.description ) );
                 }
             },
+            { "data": "nombre_dls", "title":"Nombre de DLS", "className": "align-middle text-center" },
             { "data": null, "title":"Actions", "orderable": false, "className": "align-middle  text-center",
               "render": function (item)
                 { boutons = Bouton_deroulant_start();
