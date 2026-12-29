@@ -48,6 +48,11 @@
        fields: [ { name: "token",      label: "Token API", placeholder: "Token API METEO Concept" },
                  { name: "code_insee", label: "Code Insee Commune", placeholder: "Code Insee de la commune" } ]
      },
+    assistant:
+     { label: "Assistant utilisateur", icon: "desktop", tab: null,
+       load: { url: "/agent/get" }, add: "/assistant/add", set: "/assistant/set",
+       fields: []
+     },
     audio:
      { label: "Audio", icon: "volume-up", tab: "zones",
        load: { url: "/audio/list", dataSrc: "audio" }, add: "/audio/add", set: "/audio/set",
