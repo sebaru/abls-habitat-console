@@ -11,7 +11,8 @@
  function Dls_running_status_render ( status, type )
   { if (type !== "display") return(status);
     var style = (status === "Running" ? "success" :
-                 status === "not running" || status === "never started" || status === "stopped" ? "secondary" : "danger");
+                 status === "Not running" || status === "not running" || status === "never started" ||
+                 status === "unloaded" || status === "stopped" ? "secondary" : "danger");
     return( "<span class='badge text-bg-"+style+" text-wrap'>"+htmlEncode(status)+"</span>" );
   }
 

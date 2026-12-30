@@ -57,6 +57,8 @@ test('places execution after enable, separately from compilation, and escapes di
    assert.match(context.Dls_running_status_render('Running', 'display'), /text-bg-success/);
    assert.match(context.Dls_running_status_render('never started', 'display'), /text-bg-secondary/);
    assert.match(context.Dls_running_status_render('not running', 'display'), /text-bg-secondary/);
+   assert.match(context.Dls_running_status_render('Not running', 'display'), /text-bg-secondary/);
+   assert.match(context.Dls_running_status_render('unloaded', 'display'), /text-bg-secondary/);
    assert.match(context.Dls_running_status_render('stopped', 'display'), /text-bg-secondary/);
    const error = "Can't load <img src=x onerror=alert(1)> & ABI";
    const rendered = context.Dls_running_status_render(error, 'display');
@@ -75,8 +77,8 @@ test('updates only the matching execution state live without resetting the table
    assert.equal(state.items()[1].running_status, 'not running');
    assert.equal(state.reloads(), before);
    assert.equal(state.draws.at(-1), false);
-   state.handlers.DLS('STATUS', { tech_id: 'TEST', running_status: 'stopped' });
-   assert.equal(state.items()[0].running_status, 'stopped');
+   state.handlers.DLS('STATUS', { tech_id: 'TEST', running_status: 'unloaded' });
+   assert.equal(state.items()[0].running_status, 'unloaded');
    assert.equal(state.reloads(), before);
  });
 
