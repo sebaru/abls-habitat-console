@@ -1,57 +1,21 @@
  function COMMAND_TEXT_Refresh ( )
   { $('#idTableTXT').DataTable().ajax.reload(null, false);
   }
-/**************************************** Supprime une connexion modbus *******************************************************/
- function COMMAND_TEXT_Del (mapping_id)
-  { selection = $('#idTableTXT').DataTable().row("#"+mapping_id).data();
-    Show_modal_del ( "Supprimer le mapping "+selection.agent_acronyme,
-                     "Etes-vous sûr de vouloir supprimer ce mapping ?",
-                     selection.agent_acronyme + " - "+selection.tech_id +":"+ selection.acronyme,
-                     function () { MAPPING_Unmap ( mapping_id, 'idTableTXT', COMMAND_TEXT_Refresh ); } );
-  }
-/********************************************* Afichage du modal d'edition synoptique *****************************************/
- function COMMAND_TEXT_Add ( )
-  { var json_request = { agent_tech_id: "_COMMAND_TEXT", agent_acronyme: $('#idModalCommandTextAdd').val().toUpperCase(),
-                         tech_id: "SYS", acronyme: "DEFAULT_MAP" };
-    Send_to_API ( 'POST', "/mapping/set", json_request, function () { COMMAND_TEXT_Refresh (); });
-  }
-/********************************************* Afichage du modal d'edition synoptique *****************************************/
- function COMMAND_TEXT_Map_DI ( mapping_id )
-  { selection = $('#idTableTXT').DataTable().row("#"+mapping_id).data();
-    $('#idMODALMapTitre').text( "Mapper la commande textuelle '"+selection.agent_acronyme+"'" );
-    $('#idMODALMapRechercherTechID').off("input").on("input", function () { Common_Updater_Choix_TechID ( "idMODALMap", "DI" ); } );
-    Common_Updater_Choix_TechID ( "idMODALMap", "DI", selection.tech_id, selection.acronyme );
-    $('#idMODALMapValider').off("click").on( "click", function ()
-     { $('#idMODALMap').modal("hide");
-       COMMON_Map ( "_COMMAND_TEXT", selection.agent_acronyme,
-                    $('#idMODALMapSelectTechID').val(),  $('#idMODALMapSelectAcronyme').val()
-                  );
-       COMMAND_TEXT_Refresh();
-     });
-    $('#idMODALMap').modal("show");
-  }
 /********************************************* Appelé au chargement de la page ************************************************/
  function Load_page ()
   { $('#idTableTXT').DataTable(
        { pageLength : 50,
          fixedHeader: true,
-         rowId: "mapping_id", paging: false,
-         ajax: {	url : $ABLS_API+"/mapping/list",	type : "GET", dataSrc: "mappings", data: { "agent_tech_id": "_COMMAND_TEXT" },
+         paging: false,
+         ajax: {	url : $ABLS_API+"/trigger/list",	type : "GET", dataSrc: "triggers",
                  error: function ( xhr, status, error ) { Show_shell_error(xhr.statusText); },
                },
 
          columns:
-          [ { "data": "agent_acronyme", "title":"Texte Source", "className": "align-middle text-center" },
-            { "data": null, "title":"Mapped on", "className": "align-middle text-center d-none d-md-table-cell", "render": MAPPING_Render_Mapped_on },
-            { "data": null, "title":"Actions", "orderable": false, "render": function (item)
-                { boutons = Bouton_deroulant_start();
-                  boutons += Bouton_deroulant_add ( "primary", "Mapper cette commande", "COMMAND_TEXT_Map_DI", item.mapping_id, "directions" );
-                  boutons += Bouton_deroulant_add_spacer ();
-                  boutons += Bouton_deroulant_add ( "danger", "Supprimer le mapping", "COMMAND_TEXT_Del", item.mapping_id, "trash" );
-                  boutons += Bouton_deroulant_end ();
-                  return(boutons);
-                },
-            },
+          [ { "data": "map_sms", "title":"Texte Source", "className": "align-middle text-center", "render": $.fn.dataTable.render.text() },
+            { "data": "tech_id", "title":"Module DLS", "render": $.fn.dataTable.render.text() },
+            { "data": "acronyme", "title":"Trigger", "render": $.fn.dataTable.render.text() },
+            { "data": "libelle", "title":"Libellé", "render": $.fn.dataTable.render.text() },
           ],
          /*order: [ [0, "desc"] ],*/
        }
